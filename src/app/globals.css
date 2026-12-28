@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --text-display: clamp(2.25rem, 1.5rem + 3.2vw, 4.5rem);
+  --text-display--line-height: 1.08;
+  --text-h1: clamp(1.875rem, 1.4rem + 2vw, 3.25rem);
+  --text-h1--line-height: 1.12;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+
+  --color-surface: #161d42;
+  --color-text: #fdf1dc;
+
+  --container-page: 76rem;
+}
+
+@layer base {
+  body {
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+}

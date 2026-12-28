@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnp.*
+.yarn/
+
+# Build output
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs and scratch
+*.log
+.DS_Store
+.playwright*/
+/tmp/
+
+# Environment and keys
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa*
+id_ed25519*
+
+# Hosting
+.vercel/
+
+# Local working files
+/internal/
+/docs/
+/ui-audit/
+/film/
+/scripts/ui-audit.mjs
+/.github/workflows/ui-audit.yml
+/AGENTS.md
+/CLAUDE.md
+/CLAUDE.local.md
+/DESIGN.md
+/DESIGN-RULES.md
+/PRODUCT.md
+/.agents/
+/.claude/
+/.cursor/
+/.impeccable/
+/.githooks/
+/.mcp.json
