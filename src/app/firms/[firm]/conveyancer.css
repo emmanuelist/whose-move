@@ -1,0 +1,139 @@
+/* A conveyancer's own site: the same homes as the mover's street, seen in the morning. */
+.conveyancer {
+  --sky: #c4dadd;
+  --ground: #eef0e0;
+  --sheet: #fffdf5;
+  --ink: #17261f;
+  --ink-soft: #45564c;
+  --door: #1c5542;
+  --door-dark: #123c2e;
+  --rule: #b9c4b2;
+  --edge: #74857a;
+  --gutter: 1rem;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1.1875rem/1.45 var(--font-text), sans-serif;
+  font-variant-numeric: lining-nums;
+}
+.conveyancer :is(h1, h2, h3, header strong) {
+  font-family: var(--font-display), serif;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+}
+.conveyancer header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1rem var(--gutter) 0;
+  background: var(--sky);
+}
+.conveyancer header strong { font-size: 1.4375rem; line-height: 1; color: var(--door-dark); }
+.conveyancer header span, .conveyancer .source, .conveyancer footer { font-size: 1rem; }
+.conveyancer main { flex: 1; display: grid; }
+
+/* the two homes stand on one pavement */
+.scene { background: linear-gradient(var(--sky), var(--ground) 30rem); padding: 1.5rem var(--gutter) 2rem; }
+.scene h1 { font-size: clamp(2.375rem, 1.5rem + 3.2vw, 4rem); line-height: 1.02; letter-spacing: -.012em; max-width: 13ch; text-wrap: balance; }
+.lede { margin-top: .75rem; max-width: 34ch; text-wrap: pretty; }
+.homes { display: grid; gap: 0 1.5rem; margin-top: 1.5rem; }
+.homes li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--rule); align-items: start; }
+.front { display: block; width: 100%; height: auto; border-bottom: 5px solid #8f978f; }
+.record { display: grid; gap: .375rem; justify-items: start; line-height: 1.35; }
+.record h2 { font-size: 1.4375rem; line-height: 1.15; }
+.record b { font-weight: 700; }
+.conveyancer .source { color: var(--ink-soft); }
+.ask {
+  min-height: 2.75rem;
+  margin-top: .375rem;
+  padding: .5rem 1.125rem;
+  border-radius: 4px;
+  background: var(--sheet);
+  color: var(--door-dark);
+  box-shadow: inset 0 0 0 1.5px var(--door);
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.ask:hover { background: #e3ede0; }
+.ask:active { translate: 0 1px; }
+
+/* the houses by day */
+.front { --wall: #b96f58; --slate: #56606f; --leaf: var(--door); }
+.front-52 { --wall: #a9aa9b; --leaf: #2f3f52; }
+.front .base { fill: var(--wall); }
+.front .roof { fill: var(--slate); }
+.front .warm, .front .lit, .front .cur, .front .blind, .front .slit, .front .open, .front .spill { opacity: 0; }
+.front .trim { fill: #fffaf0; fill-opacity: .82; }
+.front .cast { fill: #1b2430; fill-opacity: .24; }
+.front .hi { fill: #fff; fill-opacity: .3; }
+.front .bars { stroke: #fffaf0; stroke-width: 2.2; fill: none; }
+.front .leaf { fill: var(--leaf); }
+
+/* the desk: where you ask */
+.desk { padding: 1.75rem var(--gutter) 2rem; background: var(--sheet); border-top: 6px solid var(--door); scroll-margin-top: 0; }
+.desk > h2 { font-size: 1.75rem; line-height: 1.1; }
+.desk > p { margin-top: .375rem; max-width: 48ch; text-wrap: pretty; }
+.conveyancer footer { padding: 1.25rem var(--gutter) 1.75rem; background: var(--door-dark); color: #edf3e6; }
+.conveyancer footer p { max-width: 65ch; }
+
+/* the challenge's chat panel, in this site's own clothes */
+#agent-app {
+  --ns-font: var(--font-text), sans-serif;
+  --ns-bg: var(--sheet);
+  --ns-fg: var(--ink);
+  --ns-primary: var(--door);
+  --ns-accent: var(--door-dark);
+  --ns-border: var(--rule);
+  --ns-panelbg: var(--sheet);
+  --ns-msgbg: var(--ground);
+  --ns-muted: var(--ink-soft);
+  --ns-user-bg: var(--door-dark);
+  --ns-user-fg: #fff;
+  --ns-radius: 4px;
+  margin-top: 1rem;
+  display: grid;
+  gap: .75rem;
+}
+#agent-app .ns-chat { min-height: 0; height: auto; border: 0; background: none; overflow: visible; }
+#agent-app .ns-msgs { overflow: visible; padding: 0; gap: .75rem; flex: none; }
+#agent-app .ns-msg { max-width: 100%; font-size: 1.1875rem; line-height: 1.4; padding: .75rem 1rem; border-radius: 4px; overflow-wrap: break-word; }
+#agent-app .ns-msg.user { max-width: 88%; }
+#agent-app .ns-inputbar { padding: .75rem 0 0; border: 0; flex-wrap: wrap; gap: .5rem; background: none; }
+#agent-app .ns-input { flex: 1 1 100%; min-width: 0; min-height: 3rem; padding: .625rem .875rem; font: inherit; font-size: 1.1875rem; color: var(--ink); background: #fff; border: 1.5px solid var(--edge); border-radius: 4px; }
+#agent-app button { min-height: 2.75rem; padding: .5rem 1.125rem; border-radius: 4px; font: inherit; font-size: 1.125rem; font-weight: 700; line-height: 1.15; }
+#agent-app #ns-newchat { color: var(--ink) !important; border-color: var(--edge) !important; }
+#agent-app .ns-action-status { display: none; }
+/* one assistant works here, so a list of assistants would say nothing */
+#agent-app .ns-agents { display: none; }
+#agent-app :is(.ns-hint, .ns-turn-status) { font-size: 1rem; }
+#agent-app .ns-title, #agent-app .ns-breadcrumb { display: none; }
+#agent-app .ns-header { padding: 0; border: 0; gap: .75rem; flex-wrap: wrap; background: none; }
+#agent-app .ns-llmbadge { margin: 0; font-size: 1rem; white-space: normal; border-radius: 4px; }
+#agent-app .ns-devtoggle { margin-left: auto; color: var(--ink); background: none; border: 1.5px solid var(--edge); font-size: 1rem; }
+#agent-app .model { border: 1px solid var(--rule); border-radius: 4px; }
+#agent-app .model > summary { min-height: 2.75rem; padding: .625rem 1rem; font-size: 1.125rem; font-weight: 700; cursor: pointer; }
+#agent-app .ns-settings-body { padding: 0 1rem 1rem; font-size: 1.0625rem; }
+#agent-app .ns-settings-body :is(input, select) { min-height: 2.75rem; font: inherit; border: 1.5px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); }
+#agent-app .ns-settings-advanced > summary { min-height: 2.75rem; align-content: center; }
+#agent-app .ns-settings-body button.ghost { color: var(--ink); background: none; border: 1.5px solid var(--edge); }
+
+.read { padding: .875rem 1rem; border-left: 5px solid var(--door); background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+.read h3 { font-size: 1.25rem; line-height: 1.2; }
+.read dl { margin: .375rem 0 .5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; line-height: 1.35; }
+.read dt { color: var(--ink-soft); }
+.read dd { font-weight: 500; }
+
+@media (min-width: 64rem) {
+  .conveyancer { --gutter: 3rem; }
+  .conveyancer header { padding-top: 1.5rem; }
+  .conveyancer main { grid-template-columns: minmax(0, 1.35fr) minmax(24rem, 1fr); }
+  .scene { background: linear-gradient(var(--sky), var(--ground) 40rem); padding-top: 2.5rem; }
+  .homes { grid-template-columns: 1fr 1fr; column-gap: 0; margin-top: 2rem; }
+  .record { padding-right: 1.5rem; }
+  .homes li { grid-template-columns: 1fr; border: 0; padding: 0; }
+  .desk { border-top: 0; border-left: 6px solid var(--door); padding: 2.5rem 3rem; }
+}

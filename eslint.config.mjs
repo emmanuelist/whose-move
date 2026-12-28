@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   // Override default ignores of eslint-config-next.
   globalIgnores([
     "internal/**",
+    "public/runtime/**", // the challenge's runtime, kept exactly as published
     "ui-audit/**",
     "scripts/**",
     // Default ignores of eslint-config-next:

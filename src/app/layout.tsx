@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Alegreya, Alegreya_Sans } from "next/font/google";
 import site from "@/lib/site.json";
 import "./globals.css";
+
+const display = Alegreya({ subsets: ["latin"], weight: "800", variable: "--font-display" });
+const text = Alegreya_Sans({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-text" });
 
 const host =
   process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
@@ -17,7 +21,7 @@ export const viewport: Viewport = { themeColor: site.themeColor };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" className={`${display.variable} ${text.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );
