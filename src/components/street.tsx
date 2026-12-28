@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Consent, finishConnecting, Journey, savedSetup, type Seen, startAfresh, visitId } from "@/lib/ask";
+import { isDayUsedUp, WAITING } from "@/lib/free-models";
 import { CHAIN, conveyancerFor, isDoneItself, MY_HOME, permissionRequest } from "@/lib/chain";
 import { isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
 import { KeyForm } from "./key-form";
@@ -27,6 +28,7 @@ type View =
 export function Street({ clientPage }: { clientPage: string }) {
   const [view, setView] = useState<View>({ name: "start" });
   const [seen, setSeen] = useState<Seen | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const journey = useRef<Journey | null>(null);
   const page = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -55,6 +57,13 @@ export function Street({ clientPage }: { clientPage: string }) {
     watch.observe(main);
     watch.observe(front.closest("ol")!.previousElementSibling!);
     return () => watch.disconnect();
+  }, []);
+
+  // A free model's limit for this minute is reached, or has passed.
+  useEffect(() => {
+    const listen = (event: Event) => setWaiting((event as CustomEvent<boolean>).detail);
+    addEventListener(WAITING, listen);
+    return () => removeEventListener(WAITING, listen);
   }, []);
 
   // Coming back from OpenRouter's sign-in page.
@@ -96,7 +105,9 @@ export function Street({ clientPage }: { clientPage: string }) {
       setSeen(seen);
       show(!seen.asked.length && seen.declined ? { name: "declined", who: seen.declined } : { name: "result" });
     } catch (error) {
-      const text = error instanceof Error ? error.message : String(error);
+      const text = isDayUsedUp(error)
+        ? "You’ve used up today’s free requests at OpenRouter. They start again at midnight UTC. To carry on now, use another provider’s key."
+        : error instanceof Error ? error.message : String(error);
       show({ name: "problem", text: text.replace(/ in ⚙ AI model settings/, ""), retry });
     }
   };
@@ -138,7 +149,7 @@ export function Street({ clientPage }: { clientPage: string }) {
           sheet: (
             <>
               <p className="lead">Your assistant runs in this browser, on a model you choose. A free one works.</p>
-              <p className="src">Your key stays in this browser and goes only to that provider.</p>
+              <p className="src">Your key stays in this browser and goes only to that provider. If a free OpenRouter model is busy, another free one answers.</p>
               <KeyForm
                 onSaved={() => (view.then ? start(view.then) : show({ name: "start", note: "Your key is saved in this browser. You can ask now." }))}
                 onBack={() => show(seen ? { name: "result" } : { name: "start" })}
@@ -149,7 +160,7 @@ export function Street({ clientPage }: { clientPage: string }) {
       case "working":
         return {
           h: view.reading ? `Reading ${whole(view.who ?? "")}’s note…` : view.who ? `Asking ${whole(view.who)}…` : "Working out who to ask…",
-          sheet: <p className="lead">{view.reading ? "They typed a sentence instead of filling in a record. Your assistant is working out what it means." : view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
+          sheet: <p className="lead" role="status">{waiting ? "Free AI models allow a set number of requests a minute, and you’ve reached it. Your assistant will carry on by itself, usually within a minute." : view.reading ? "They typed a sentence instead of filling in a record. Your assistant is working out what it means." : view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
         };
       case "consent":
         return {

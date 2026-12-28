@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { enableFreeBackups } from "@/lib/free-models";
 import type { ReadRecord } from "@/lib/chain";
 import { isLinkRecord, isLocked, longDate } from "@/lib/record-type";
 
@@ -59,6 +60,7 @@ export function Assistant({ homes }: { homes: string[] }) {
       !engine || (!engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo"));
 
     const start = async () => {
+      enableFreeBackups();
       const runtime = "/runtime/index.js"; // served as published, outside the app's own bundle
       const { boot } = await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ runtime);
       engine = (await boot("#agent-app", { originUrl: location.origin })).engine as Engine;

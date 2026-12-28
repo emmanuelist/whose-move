@@ -1,5 +1,6 @@
 import { CHAIN, conveyancerFor, fromNote, isTheirs, MY_HOME, permissionRequest, questionFor, type ReadRecord, type Records, unreadHomes, type Walk, walk } from "./chain";
 import { CONVEYANCERS } from "./conveyancers";
+import { enableFreeBackups } from "./free-models";
 import type { TypedNote } from "./record-type";
 
 export type Consent = { conveyancer: string; request: string };
@@ -258,6 +259,7 @@ export class Journey {
 
   /** One message to one of this site's assistants, with a clean start so an earlier answer can't colour it. */
   private async run(path: string, message: string, allow: (conveyancer: string, request: string) => Promise<boolean>, slyData?: Private, tries = 2, onWindow?: (url: string, signal?: AbortSignal) => Promise<Window>): Promise<Turn> {
+    enableFreeBackups();
     const [{ Engine, TraceBus }, { runAgentManual }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<{ runAgentManual: Runner }>("runner.js"), load<Windows>("action-transport.js"), savedSetup()]);
     // No other site may open a window unless the visitor has just asked for that.
     setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));
