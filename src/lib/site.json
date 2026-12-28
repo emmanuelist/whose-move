@@ -1,1 +1,5 @@
-{ "name": "Whose Move", "themeColor": "#161d42" }
+{
+  "name": "Whose Move",
+  "themeColor": "#141a3d",
+  "claim": "Everyone in your house chain says they’re waiting on someone else. Whose Move finds what they’re all waiting for."
+}

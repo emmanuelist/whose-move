@@ -16,6 +16,19 @@ const FRONTS: Record<string, () => string> = {
   "52 Harbour View": () => r("roof", 148, 4, 30, 22) + wall(box(26), "stone") + r("trim", -2, 18, 204, 9) + r("cast", 0, 27, 200, 8) + [48, 98, 148].map(y => win(20, y, 42, 28) + win(79, y, 42, 28) + win(138, y, 42, 28)).join("") + win(20, 204, 66, 38, 1) + door(128, 54),
 };
 
+const lamp = `<circle class="halo" cx="2" cy="150" r="52"/><path class="post" d="M.5 262V162h3v100zM-3 257h10v5H-3zM-5 162l3-17h8l3 17zM-3 143h10l-5-7z"/><rect class="bulb" x="-1" y="147" width="6" height="12"/>`;
+
+/** The shape of each front, so evening shade can fall on it. */
+const OUTLINES: Record<string, string> = {
+  "14 Mill Lane": "M0 260V112L100 38 200 112V260z",
+  "3 Orchard Close": box(60),
+  "27 Station Road": "M0 260V134L50 64 100 134 150 64 200 134V260Z",
+  "8 Church Street": "M0 260V92L30 44H170L200 92V260z",
+  "52 Harbour View": box(16),
+};
+const PAVEMENT = `${r("pave", 0, 260, 200.6, 24)}${r("kerb", 0, 284, 200.6, 6)}<path d="M0 266h200M40 260l-8 24M90 260l-3 24M140 260l3 24M186 260l8 24" stroke="#0a0b1c" stroke-opacity=".35" fill="none"/>`;
+const LIGHT = `<ellipse class="glow" cx="54" cy="236" rx="66" ry="56" fill="url(#halo)"/><ellipse class="pool" cx="100" cy="262" rx="104" ry="24" fill="url(#halo)"/>${lamp}`;
+
 const DEFS = `<pattern id="brick" width="14" height="9" patternUnits="userSpaceOnUse"><path d="M0 .5h14M0 5h14M4 0v5M11 5v4" stroke="#000" stroke-opacity=".2" fill="none"/><path d="M0 1.3h14M0 5.8h14" stroke="#fff" stroke-opacity=".05" fill="none"/></pattern>
   <pattern id="stone" width="34" height="20" patternUnits="userSpaceOnUse"><path d="M0 .5h34M0 10.5h34M14 0v10M28 10v10" stroke="#000" stroke-opacity=".16" fill="none"/><path d="M0 1.5h34M0 11.5h34" stroke="#fff" stroke-opacity=".06" fill="none"/></pattern>
   <pattern id="slate" width="12" height="8" patternUnits="userSpaceOnUse"><path d="M0 .5h12M0 4.5h12M3 0v4M9 4v4" stroke="#000" stroke-opacity=".35" fill="none"/><path d="M0 1.4h12M0 5.4h12" stroke="#fff" stroke-opacity=".07" fill="none"/></pattern>
@@ -42,5 +55,15 @@ export const Home = ({ address, className }: { address: string; className?: stri
     viewBox="-6 0 212 266"
     aria-hidden="true"
     dangerouslySetInnerHTML={{ __html: FRONTS[address]() }}
+  />
+);
+
+/** The same front in the evening street, on its piece of pavement beside a lamp. */
+export const StreetFront = ({ address }: { address: string }) => (
+  <svg
+    className="front"
+    viewBox="0 0 200 290"
+    aria-hidden="true"
+    dangerouslySetInnerHTML={{ __html: `${PAVEMENT}${FRONTS[address]()}<path class="dim" d="${OUTLINES[address]}"/>${LIGHT}` }}
   />
 );

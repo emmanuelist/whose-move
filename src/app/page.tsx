@@ -1,9 +1,13 @@
-import site from "@/lib/site.json";
+import { HomeDefs } from "@/components/home";
+import { Street } from "@/components/street";
+import { CONVEYANCERS } from "@/lib/conveyancers";
+import "./street.css";
 
-export default function Home() {
+export default function MoverPage() {
   return (
-    <main className="grid min-h-svh place-items-center p-4">
-      <h1 className="text-display">{site.name}</h1>
-    </main>
+    <>
+      <HomeDefs />
+      <Street reachable={CONVEYANCERS.map((c) => c.name)} />
+    </>
   );
 }

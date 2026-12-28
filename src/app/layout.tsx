@@ -4,16 +4,17 @@ import site from "@/lib/site.json";
 import "./globals.css";
 
 const display = Alegreya({ subsets: ["latin"], weight: "800", variable: "--font-display" });
-const text = Alegreya_Sans({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-text" });
+const text = Alegreya_Sans({ subsets: ["latin"], weight: ["400", "500", "700", "800"], variable: "--font-text" });
 
 const host =
   process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(host ? `https://${host}` : `http://localhost:${process.env.PORT ?? 3000}`),
-  title: site.name,
+  title: "Whose Move: find what your house chain is waiting for",
+  description: site.claim,
   robots: { index: false, follow: false },
-  openGraph: { title: site.name, type: "website" },
+  openGraph: { title: site.name, description: site.claim, type: "website" },
   twitter: { card: "summary_large_image", title: site.name },
 };
 
