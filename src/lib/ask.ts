@@ -19,7 +19,12 @@ export type Hooks = {
 type Reading = { waiting_on: string; own_side_done: boolean };
 type Private = Record<string, unknown>;
 type Turn = { text: string; slyData?: Private };
+type Message = { role: string; name?: string; content?: string | null };
+type Model = { chat: (request: { messages: Message[] }) => Promise<{ content: string; toolCalls: unknown[] }> };
+type Context = { isTop: boolean; llm: Model };
+type Runner = (context: Context, ...rest: unknown[]) => Promise<unknown>;
 type Engine = {
+  agentRunner: Runner;
   onConsent: (info: { peerLabel: string; requestText: string }) => Promise<"allow" | "decline">;
   runTurn: (question: string, options?: { slyData?: Private }) => Promise<Turn>;
 };
@@ -68,6 +73,21 @@ export function visitId() {
 export const startAfresh = () => sessionStorage.removeItem("whose-move-visit");
 
 const sameWords = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
+/**
+ * This site's own assistants are finished once a conveyancer has answered or a reading was
+ * accepted, so the model isn't called again just to say so. That saves a visitor's free
+ * allowance. The conveyancers' assistants run exactly as they publish them.
+ */
+const endWhenDone = (runner: Runner): Runner => (context, ...rest) => {
+  if (!context.isTop) return runner(context, ...rest);
+  const chat: Model["chat"] = async (request) => {
+    const last = request.messages.at(-1);
+    const done = last?.role === "tool" && last.name !== "website_get_my_move" && !/"ok":\s*false/.test(last.content ?? "");
+    return done ? { content: "I have asked. The answer is on your street.", toolCalls: [] } : context.llm.chat(request);
+  };
+  return runner({ ...context, llm: { chat } }, ...rest);
+};
+
 /** A wrong key or a used-up allowance won't fix itself. A garbled reply might. */
 const isFinal = (error: unknown) => /HTTP 4\d\d|(API|provider) key/i.test(String(error));
 
@@ -237,11 +257,12 @@ export class Journey {
 
   /** One message to one of this site's assistants, with a clean start so an earlier answer can't colour it. */
   private async run(path: string, message: string, allow: (conveyancer: string, request: string) => Promise<boolean>, slyData?: Private, tries = 2, onWindow?: (url: string, signal?: AbortSignal) => Promise<Window>): Promise<Turn> {
-    const [{ Engine, TraceBus }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<Windows>("action-transport.js"), savedSetup()]);
+    const [{ Engine, TraceBus }, { runAgentManual }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<{ runAgentManual: Runner }>("runner.js"), load<Windows>("action-transport.js"), savedSetup()]);
     // No other site may open a window unless the visitor has just asked for that.
     setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));
     for (let left = tries; ; ) {
       const engine = new Engine({ originUrl: location.origin + path, trace: new TraceBus(), byokKey: setup.key, routerOverride: setup.router, modelOverride: setup.model });
+      engine.agentRunner = endWhenDone(runAgentManual);
       engine.onConsent = async ({ peerLabel, requestText }) => (!this.declined && (await allow(peerLabel, requestText)) ? "allow" : "decline");
       try {
         return await engine.runTurn(message, { slyData });
