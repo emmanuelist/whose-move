@@ -15,5 +15,18 @@ const A_DAY = 24 * 60 * 60;
 export const readPermission = async (visit: string | null): Promise<Permission> =>
   (visit && ((await store().get(visit)) as Permission | null)) || WITHOUT_ASKING;
 
-export const savePermission = (visit: string, permission: Permission) =>
-  store().set(visit, permission, { ttl: A_DAY, name: "permission" });
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Saves an answer and waits for it to settle. For about half a second after a change the store
+ * can still give the old value, and a client's "no" must count from the moment we confirm it.
+ */
+export async function savePermission(visit: string, permission: Permission) {
+  await store().set(visit, permission, { ttl: A_DAY, name: "permission" });
+  if (!process.env.VERCEL) return;
+  for (let settled = 0, tries = 0; settled < 4 && tries < 12; tries++) {
+    await pause(200);
+    const now = await readPermission(visit);
+    settled = now.state === permission.state && now.contract_returned === permission.contract_returned ? settled + 1 : 0;
+  }
+}

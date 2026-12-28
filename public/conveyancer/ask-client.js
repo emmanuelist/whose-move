@@ -12,6 +12,12 @@ const send = async (visit, body) => {
   return response.json();
 };
 
+const read = async (home, visit) => {
+  const response = await fetch(`/record?home=${encodeURIComponent(home)}`, { cache: "no-store", headers: visitHeader(visit) });
+  if (!response.ok) throw new Error("The client's answer could not be read. Ask again.");
+  return response.json();
+};
+
 /** Shows the client's page in this window until they choose. */
 const answered = (visit) =>
   new Promise((resolve) => {
@@ -41,9 +47,12 @@ export function registerAskClient(actions, { name, conveyancer, home, key, avail
       const { state } = await send(visit, { step: "ask", asked_by: callerOrigin });
       // The server ignores a repeated request, and one made after a refusal.
       if (state === "asked") await answered(visit);
-      const response = await fetch(`/record?home=${encodeURIComponent(home)}`, { cache: "no-store", headers: visitHeader(visit) });
-      if (!response.ok) throw new Error("The client's answer could not be read. Ask again.");
-      const record = await response.json();
+      let record = await read(home, visit);
+      // The client has answered by now, so "asked" can only be an old copy. Look again.
+      for (let tries = 0; record.permission === "asked" && tries < 6; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        record = await read(home, visit);
+      }
       return { ...forReading(record), sly_data: { [key]: record } };
     },
   });
