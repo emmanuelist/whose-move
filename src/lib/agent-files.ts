@@ -133,12 +133,16 @@ ${needsPermission(c) ? `  registerAskClient(actions, ${JSON.stringify(asking)});
 `);
 };
 
-const BRIDGE_PAGE = `<!doctype html>
+// The page's files are named up front, so a browser loads them together rather than one after another.
+const BRIDGE_FILES = ["action-bridge", "action-transport", "actions", "form-actions", "discovered-actions", "trusted-types", "web-crypto"].map((name) => `../runtime/${name}.js`);
+const bridgePage = (c: Conveyancer) => `<!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Action bridge</title>
+<link rel="preload" as="fetch" href="./agent-manifest.json" crossorigin>
+${[...BRIDGE_FILES, "./bridge-actions.js", "/conveyancer/link-status.js", ...(needsPermission(c) ? ["/conveyancer/ask-client.js"] : [])].map((file) => `<link rel="modulepreload" href="${file}">`).join("\n")}
 <script type="module" src="../runtime/action-bridge.js"></script>
 </html>
 `;
@@ -337,7 +341,7 @@ export const publish = ({ type, body }: { type: string; body: string }) =>
     headers: {
       "Content-Type": type,
       "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Cache-Control": "public, max-age=600",
     },
   });
 
@@ -351,6 +355,6 @@ export function agentFiles(c: Conveyancer): Record<string, { type: string; body:
     "site-actions.js": actions(c, "local-only"),
     "bridge/agent-manifest.json": json({ networks: [{ name: c.network }], actions: { version: 1, module: "./bridge-actions.js" } }),
     "bridge/bridge-actions.js": actions(c, "bridge"),
-    "bridge/action-bridge.html": { type: "text/html; charset=utf-8", body: BRIDGE_PAGE },
+    "bridge/action-bridge.html": { type: "text/html; charset=utf-8", body: bridgePage(c) },
   };
 }

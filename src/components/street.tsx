@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Consent, finishConnecting, Journey, savedSetup, type Seen, startAfresh, visitId } from "@/lib/ask";
+import { type Consent, finishConnecting, getReady, Journey, savedSetup, type Seen, startAfresh, visitId } from "@/lib/ask";
 import { dayUsedUp, WAITING } from "@/lib/free-limits";
 import { CHAIN, conveyancerFor, isDoneItself, MY_HOME, permissionRequest } from "@/lib/chain";
 import { isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
@@ -68,6 +68,7 @@ export function Street({ clientPage }: { clientPage: string }) {
 
   // Coming back from OpenRouter's sign-in page.
   useEffect(() => {
+    getReady();
     finishConnecting().then(
       (result) => result && setView({ name: "start", note: result.status === "connected" ? "OpenRouter is connected. You can ask now." : "The OpenRouter sign-in didn’t finish. You can try again, or paste a key." }),
       () => {},

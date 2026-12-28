@@ -1,6 +1,7 @@
 import { CHAIN, conveyancerFor, fromNote, isTheirs, MY_HOME, permissionRequest, questionFor, type ReadRecord, type Records, unreadHomes, type Walk, walk } from "./chain";
 import { CONVEYANCERS } from "./conveyancers";
 import { handleFreeLimits } from "./free-limits";
+import { filesFor, onceEach } from "./own-files";
 import type { TypedNote } from "./record-type";
 
 export type Consent = { conveyancer: string; request: string };
@@ -43,6 +44,20 @@ type Connect = { OpenRouterConnect: { connect: (label: string, report: (text: st
 
 /** The challenge's runtime is served as published, outside the app's own bundle. */
 const load = <T,>(file: string): Promise<T> => import(/* turbopackIgnore: true */ /* webpackIgnore: true */ `/runtime/${file}`);
+
+let ready: Promise<void> | undefined;
+/**
+ * Loads the assistant and this site's own files while the visitor reads the first screen.
+ * No conveyancer's site is contacted: that waits for the visitor's yes.
+ */
+export const getReady = () =>
+  (ready ??= (async () => {
+    window.fetch = onceEach(window.fetch.bind(window), location.origin);
+    handleFreeLimits();
+    const list = fetch("/agent-manifest.json").then((reply) => reply.json() as Promise<{ networks: { hocon: string }[] }>);
+    const files = list.then(({ networks }) => Promise.all([...filesFor(networks), ...filesFor([{ hocon: "./reader/note_reader.network.json" }])].map((file) => fetch(file))));
+    await Promise.allSettled([load("index.js"), load("runner.js"), load("action-transport.js"), files]);
+  })());
 
 /** The key stays in this browser. It goes only to the AI provider, never to our server. */
 export const savedSetup = async () => (await load<Keys>("byok.js")).loadTabByokSetup();
@@ -259,7 +274,7 @@ export class Journey {
 
   /** One message to one of this site's assistants, with a clean start so an earlier answer can't colour it. */
   private async run(path: string, message: string, allow: (conveyancer: string, request: string) => Promise<boolean>, slyData?: Private, tries = 2, onWindow?: (url: string, signal?: AbortSignal) => Promise<Window>): Promise<Turn> {
-    handleFreeLimits();
+    getReady();
     const [{ Engine, TraceBus }, { runAgentManual }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<{ runAgentManual: Runner }>("runner.js"), load<Windows>("action-transport.js"), savedSetup()]);
     // No other site may open a window unless the visitor has just asked for that.
     setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));

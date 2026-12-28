@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // These files change only when the site is published again, so a browser may keep them for a while.
+  headers: async () => [{ source: "/:folder(runtime|conveyancer|mover)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=600" }] }],
   rewrites: async () => ({
     beforeFiles: [
       ...onOwnAddress("/", ""),
