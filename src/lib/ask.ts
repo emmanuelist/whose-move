@@ -82,7 +82,8 @@ const endWhenDone = (runner: Runner): Runner => (context, ...rest) => {
   if (!context.isTop) return runner(context, ...rest);
   const chat: Model["chat"] = async (request) => {
     const last = request.messages.at(-1);
-    const done = last?.role === "tool" && last.name !== "website_get_my_move" && !/"ok":\s*false/.test(last.content ?? "");
+    const unfinished = /"ok":\s*false|^The user declined/.test(last?.content ?? "");
+    const done = last?.role === "tool" && last.name !== "website_get_my_move" && !unfinished;
     return done ? { content: "I have asked. The answer is on your street.", toolCalls: [] } : context.llm.chat(request);
   };
   return runner({ ...context, llm: { chat } }, ...rest);
