@@ -19,7 +19,7 @@ Each conveyancer's site publishes its own assistant. The mover's assistant runs 
 - **Records state the facts, not the AI.** Conveyancers' records travel beside the assistants' words, and `src/lib/chain.ts` follows them from home to home.
 - **A typed note is checked.** The AI suggests what it means. `public/mover/record-reading.js` accepts that only if the words it quotes are really in the note.
 - **A client's permission is kept by the conveyancer's server.** Until the client agrees, `src/lib/records.ts` sends out nothing about what is outstanding. Asking twice, or again after a refusal, changes nothing.
-- **Your AI key stays in your browser** and goes only to the provider you choose. If a free OpenRouter model is busy, `src/lib/free-models.ts` lets another free one answer. A free account allows 50 requests a day and a full run takes about 21, so it covers two runs a day. If you reach the limit for the minute, the page waits and carries on.
+- **Your AI key stays in your browser** and goes only to the provider you choose. If a free OpenRouter model is busy, `src/lib/free-limits.ts` lets another free one answer. A free OpenRouter account allows 50 requests a day and a full run takes about 21, so it covers two runs a day. Groq’s free plan allowed 100 when we checked. If you reach the limit for the minute, the page waits and carries on.
 
 ## What to know before relying on it
 

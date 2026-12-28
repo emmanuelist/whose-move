@@ -1,25 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDayUsedUp, withBackups } from "../src/lib/free-models.ts";
+import { dayUsedUp, withBackups, withWaiting } from "../src/lib/free-limits.ts";
 
 const CHAT = "https://openrouter.ai/api/v1/chat/completions";
 const GEMMA = "google/gemma-4-31b-it:free";
 const FULL_MINUTE = '{"error":{"message":"Provider returned error","metadata":{"previous_errors":[{"message":"Rate limit exceeded: free-models-per-min. "}]}}}';
 const FULL_DAY = '{"error":{"message":"Rate limit exceeded: free-models-per-day. "}}';
 
+const GROQ = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MINUTE = '{"error":{"message":"Rate limit reached on requests per minute (RPM): Limit 10, Used 10, Requested 1. Please try again in 6s."}}';
+const GROQ_DAY = '{"error":{"message":"Rate limit reached on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s."}}';
+
 const setUp = (...replies) => {
   const sent = [];
   const waits = [];
-  const fetch = withBackups(
-    async (to, init) => {
-      const [status, text] = replies[sent.length] ?? [200, ""];
-      sent.push(JSON.parse(init.body));
-      return new Response(text, { status });
-    },
-    { onWait: (on) => waits.push(on), pause: async () => {} },
-  );
+  const pauses = [];
+  const answer = async (to, init) => {
+    const [status, text] = replies[sent.length] ?? [200, ""];
+    sent.push(JSON.parse(init.body));
+    return new Response(text, { status });
+  };
+  const fetch = withBackups(withWaiting(answer, { onWait: (on) => waits.push(on), pause: async (ms) => void pauses.push(ms) }));
   const ask = (url, model) => fetch(url, { method: "POST", body: JSON.stringify({ model, messages: [] }) });
-  return { sent, waits, ask };
+  return { sent, waits, pauses, ask };
 };
 
 test("a free model gets free backups, and only free ones", async () => {
@@ -69,7 +72,19 @@ test("a model that must think is asked again in the plain way, once", async () =
   assert.equal((await ask(CHAT, "x/y:free")).status, 200);
   assert.deepEqual(sent[1], { model: "x/y:free", messages: [] });
 });
+test("another provider's full minute is waited out for as long as it says", async () => {
+  const { sent, waits, pauses, ask } = setUp([429, GROQ_MINUTE], [200, "ok"]);
+  assert.equal((await ask(GROQ, "openai/gpt-oss-120b")).status, 200);
+  assert.deepEqual(sent[1], { model: "openai/gpt-oss-120b", messages: [] });
+  assert.deepEqual([waits, pauses], [[true, false], [6500]]);
+});
+test("another provider's used-up day is passed on at once", async () => {
+  const { sent, ask } = setUp([429, GROQ_DAY]);
+  assert.equal((await ask(GROQ, "openai/gpt-oss-120b")).status, 429);
+  assert.equal(sent.length, 1);
+});
 test("only a used-up day is called a used-up day", () => {
-  assert.ok(isDayUsedUp({ body: FULL_DAY }));
-  assert.ok(![{ body: FULL_MINUTE }, new Error("HTTP 429"), null].some(isDayUsedUp));
+  assert.match(dayUsedUp({ body: FULL_DAY }), /OpenRouter.*midnight UTC/);
+  assert.match(dayUsedUp({ body: GROQ_DAY }), /limit for the day/);
+  assert.ok(![{ body: FULL_MINUTE }, { body: GROQ_MINUTE }, new Error("HTTP 429"), null].some(dayUsedUp));
 });
