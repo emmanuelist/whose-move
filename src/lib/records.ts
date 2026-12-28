@@ -1,8 +1,9 @@
 import "server-only";
-import type { LinkRecord } from "./record-type";
+import { type Permission, WITHOUT_ASKING } from "./permission-rules";
+import type { FirmRecord, LinkRecord } from "./record-type";
 
 /** Sample data. These homes, conveyancers and dates are invented. */
-const RECORDS: Record<string, LinkRecord[]> = {
+const RECORDS: Record<string, FirmRecord[]> = {
   "alder-finch": [
     {
       home: "14 Mill Lane",
@@ -31,8 +32,50 @@ const RECORDS: Record<string, LinkRecord[]> = {
       updated_on: "2026-12-18",
     },
   ],
+  "briarwood-law": [
+    {
+      home: "3 Orchard Close",
+      conveyancer: "Briarwood Law",
+      typed_note: "Everything our end is done. We can’t go further until we hear from Copperfield & Co.",
+      updated_on: "2026-12-17",
+    },
+  ],
+  "copperfield-co": [
+    {
+      home: "27 Station Road",
+      conveyancer: "Copperfield & Co",
+      waiting_on_another_conveyancer: true,
+      waiting_for: {
+        item: "confirmation that 8 Church Street is ready to exchange",
+        from_home: "8 Church Street",
+        from_conveyancer: "Dunmore Legal",
+        since: "2026-12-15",
+      },
+      our_own_outstanding_work: [],
+      updated_on: "2026-12-18",
+    },
+  ],
 };
 
-export const recordsFor = (slug: string): LinkRecord[] => RECORDS[slug] ?? [];
+/** 8 Church Street's file. Nothing in it leaves this server until the client has agreed. */
+const HELD: LinkRecord = {
+  home: "8 Church Street",
+  conveyancer: "Dunmore Legal",
+  waiting_on_another_conveyancer: false,
+  waiting_for: null,
+  our_own_outstanding_work: [{ item: "Signed contract not yet returned", who_must_act: "Our client", since: "2026-12-11" }],
+  updated_on: "2026-12-18",
+};
 
-export const findRecord = (slug: string, home: string) => recordsFor(slug).find((r) => r.home === home);
+const held = ({ state, contract_returned }: Permission): FirmRecord => {
+  const { home, conveyancer, updated_on } = HELD;
+  if (state !== "granted") return { home, conveyancer, updated_on, permission: state };
+  return { ...HELD, permission: "granted", ...(contract_returned && { our_own_outstanding_work: [] }) };
+};
+
+/** What this conveyancer can say now. Without a permission passed in, nothing locked comes out. */
+export const recordsFor = (slug: string, permission: Permission = WITHOUT_ASKING): FirmRecord[] =>
+  slug === "dunmore-legal" ? [held(permission)] : (RECORDS[slug] ?? []);
+
+/** What the client would be sharing. Only the client's own page shows this. */
+export const [factToShare] = HELD.our_own_outstanding_work;

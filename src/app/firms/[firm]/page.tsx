@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { AskButton } from "@/components/ask-button";
 import { Assistant } from "@/components/assistant";
 import { Home, HomeDefs } from "@/components/home";
-import { CONVEYANCERS, findConveyancer } from "@/lib/conveyancers";
-import { longDate } from "@/lib/record-type";
+import { questionFor } from "@/lib/chain";
+import { type Conveyancer, CONVEYANCERS, findConveyancer } from "@/lib/conveyancers";
+import { type FirmRecord, isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
 import { recordsFor } from "@/lib/records";
 import "./conveyancer.css";
 
@@ -20,13 +21,37 @@ export async function generateMetadata({ params }: PageProps<"/firms/[firm]">): 
   return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary_large_image", title } };
 }
 
+const AGREED: Record<Conveyancer["shares"], string> = {
+  record: "Our client has agreed to share this much with it.",
+  note: "Our client has agreed to share this much with it.",
+  "with permission": "Our client decides what we can say about it.",
+};
+
+/** What the page can say without anyone asking. */
+function Status({ record }: { record: FirmRecord }) {
+  if (isLocked(record)) return <p>We can’t say what this home is waiting for <b>without our client’s permission</b>. Someone in the chain can ask for it.</p>;
+  if (!isLinkRecord(record)) return <blockquote>{record.typed_note}</blockquote>;
+  return (
+    <>
+      {record.waiting_for && (
+        <p>
+          Waiting for <b>{record.waiting_for.item}</b>, from {record.waiting_for.from_conveyancer}
+          {record.waiting_for.since && `, since ${whole(longDate(record.waiting_for.since))}`}.
+        </p>
+      )}
+      {record.our_own_outstanding_work.length === 0 && <p>Nothing left for us to do before exchange.</p>}
+    </>
+  );
+}
+
 export default async function ConveyancerPage({ params }: PageProps<"/firms/[firm]">) {
   const conveyancer = findConveyancer((await params).firm);
   if (!conveyancer) notFound();
   const records = recordsFor(conveyancer.slug);
+  const one = conveyancer.homes.length === 1;
 
   return (
-    <div className="conveyancer">
+    <div className="conveyancer" data-firm={conveyancer.slug}>
       <HomeDefs />
       <header>
         <strong>{conveyancer.name}</strong>
@@ -34,23 +59,19 @@ export default async function ConveyancerPage({ params }: PageProps<"/firms/[fir
       </header>
       <main>
         <section className="scene">
-          <h1>What are our homes waiting for?</h1>
-          <p className="lede">We act for two homes in one house chain. Both clients have agreed to share this much with it.</p>
-          <ul className="homes">
+          <h1>What {one ? `is ${whole(conveyancer.homes[0])}` : "are our homes"} waiting for?</h1>
+          <p className="lede">
+            {one ? `We act for this home in a house chain. ${AGREED[conveyancer.shares]}` : "We act for two homes in one house chain. Both clients have agreed to share this much with it."}
+          </p>
+          <ul className={one ? "homes one" : "homes"}>
             {records.map((record) => (
               <li key={record.home}>
                 <Home address={record.home} className={`front front-${record.home.split(" ")[0]}`} />
                 <div className="record">
                   <h2>{record.home}</h2>
-                  {record.waiting_for && (
-                    <p>
-                      Waiting for <b>{record.waiting_for.item}</b>, from {record.waiting_for.from_conveyancer}, since{" "}
-                      {longDate(record.waiting_for.since)}.
-                    </p>
-                  )}
-                  {record.our_own_outstanding_work.length === 0 && <p>Nothing left for us to do before exchange.</p>}
-                  <p className="source">Our record, updated {longDate(record.updated_on)}</p>
-                  <AskButton question={`What is ${record.home} waiting for, from which conveyancer, and since when?`}>
+                  <Status record={record} />
+                  <p className="source">{isLinkRecord(record) || isLocked(record) ? "Our record, updated" : "Typed by us on"} {whole(longDate(record.updated_on))}</p>
+                  <AskButton question={questionFor(record.home)}>
                     Ask about this home<span className="sr-only">, {record.home}</span>
                   </AskButton>
                 </div>

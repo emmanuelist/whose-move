@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   rewrites: async () => ({
     beforeFiles: [
       ...onOwnAddress("/", ""),
-      ...onOwnAddress("/:file(record|[a-z-]+\\.json|[a-z_]+\\.network\\.json|site-actions\\.js)", "/:file"),
+      ...onOwnAddress("/:file(record|permission|client|[a-z-]+\\.json|[a-z_]+\\.network\\.json|site-actions\\.js)", "/:file"),
       ...onOwnAddress("/bridge/:file", "/bridge/:file"),
     ],
     afterFiles: [],

@@ -5,6 +5,8 @@ export type Conveyancer = {
   network: string;
   name: string;
   homes: string[];
+  /** What this site can say: a full record, only a sentence someone typed, or nothing until its client agrees. */
+  shares: "record" | "note" | "with permission";
 };
 
 export const CONVEYANCERS: Conveyancer[] = [
@@ -13,6 +15,28 @@ export const CONVEYANCERS: Conveyancer[] = [
     network: "alder_finch",
     name: "Alder & Finch",
     homes: ["14 Mill Lane", "52 Harbour View"],
+    shares: "record",
+  },
+  {
+    slug: "briarwood-law",
+    network: "briarwood_law",
+    name: "Briarwood Law",
+    homes: ["3 Orchard Close"],
+    shares: "note",
+  },
+  {
+    slug: "copperfield-co",
+    network: "copperfield_co",
+    name: "Copperfield & Co",
+    homes: ["27 Station Road"],
+    shares: "record",
+  },
+  {
+    slug: "dunmore-legal",
+    network: "dunmore_legal",
+    name: "Dunmore Legal",
+    homes: ["8 Church Street"],
+    shares: "with permission",
   },
 ];
 

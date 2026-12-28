@@ -80,7 +80,7 @@ li:nth-child(1){--i:1}li:nth-child(2){--i:2}li:nth-child(3){--i:3}li:nth-child(4
   &{--g:3rem;--col:calc((100cqi - 6rem)/5)}
   header{padding-top:1.5rem}.sample{font-size:var(--fs-note)}
   .hero{grid-template-columns:calc(var(--col)*3) minmax(0,1fr);column-gap:0;align-items:start;padding-top:1.5rem;min-height:17.25rem}
-  h1{max-width:16ch}&[data-s="0"] h1{max-width:21ch}.sheet{padding:1.25rem 1.375rem 1.375rem}
+  h1{max-width:16ch}&[data-s="0"] h1,&[data-found] h1{max-width:21ch}.sheet{padding:1.25rem 1.375rem 1.375rem}
   .street{margin-top:1.5rem;padding:0 var(--g);grid-template-rows:auto minmax(10.75rem,auto)}
   .street::before{content:"";position:absolute;left:0;right:0;top:calc(var(--col)*1.3);height:calc(var(--col)*.15);background:linear-gradient(#3a3556 80%,#1c1b38 80%)}
   .lab{grid-row:2;grid-column:var(--i);background:none;border:0;padding:.875rem .75rem 1.25rem 0;grid-template-columns:1fr;align-self:stretch;align-content:start}.lab .m{display:none}.lab>:not(.m){grid-column:1}

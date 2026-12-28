@@ -137,3 +137,40 @@
   .homes li { grid-template-columns: 1fr; border: 0; padding: 0; }
   .desk { border-top: 0; border-left: 6px solid var(--door); padding: 2.5rem 3rem; }
 }
+
+/* each conveyancer's own colours, taken from its home's front door on the street */
+.conveyancer[data-firm="briarwood-law"] { --sky: #d9d3e2; --ground: #f1ece8; --door: #6d2a40; --door-dark: #481a2a; --rule: #cbbfc4; --edge: #8a7480; --ink: #241a20; --ink-soft: #5a4a52; }
+.conveyancer[data-firm="copperfield-co"] { --sky: #cfdbe8; --ground: #eceee6; --door: #2c447c; --door-dark: #1b2c55; --rule: #b9c2cc; --edge: #72809a; --ink: #182033; --ink-soft: #47516a; }
+.conveyancer[data-firm="dunmore-legal"] { --sky: #ddd9c6; --ground: #f2ecdf; --door: #96311f; --door-dark: #641f13; --rule: #d0c3ae; --edge: #8d7b66; --ink: #2a1c16; --ink-soft: #5f4c42; }
+.front-3 { --wall: #9a94b8; --slate: #4c4a5e; }
+.front-27 { --wall: #c3a58f; }
+.front-8 { --wall: #b7705c; --slate: #4d5a63; }
+
+/* a typed note, shown as it was typed */
+.record blockquote { padding: .125rem 0 .125rem .875rem; border-left: 4px solid var(--door); font-size: 1.3125rem; font-weight: 500; text-wrap: pretty; }
+
+/* the client's page: one decision, by the front door */
+.client main { display: grid; align-content: start; gap: 0; background: linear-gradient(var(--sky) 9rem, var(--sheet) 9rem); padding: 1rem var(--gutter) 2rem; }
+.client main > .front { width: 9rem; }
+.seat { display: grid; gap: .875rem; padding-top: 1.25rem; max-width: 34rem; }
+.seat h1 { font-size: clamp(2rem, 1.6rem + 2vw, 2.75rem); line-height: 1.05; text-wrap: balance; }
+.seat h1:focus { outline: none; }
+.seat dl { display: grid; gap: .125rem; padding: .875rem 1rem; background: #fff; border-left: 5px solid var(--door); box-shadow: 0 0 0 1px var(--rule); }
+.seat dt { color: var(--ink-soft); font-size: 1rem; }
+.seat dd + dt { margin-top: .625rem; }
+.seat b { font-weight: 700; }
+.choices { display: flex; flex-wrap: wrap; gap: .625rem; }
+.choices .ask { min-height: 3rem; margin: 0; }
+.ask.solid { background: var(--door); color: #fff; }
+.ask.solid:hover { background: var(--door-dark); }
+.ask:disabled { opacity: .6; cursor: default; }
+
+@media (min-width: 64rem) {
+  /* one home: the house takes the room two would have had */
+  .homes.one { grid-template-columns: 1fr; }
+  .homes.one li { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 2rem; align-items: end; }
+  .homes.one .record { font-size: 1.3125rem; padding-bottom: .5rem; }
+  .scene .lede { max-width: 44ch; }
+  .client main { grid-template-columns: minmax(0, 34rem); justify-content: center; background: linear-gradient(var(--sky) 13rem, var(--sheet) 13rem); }
+  .client main > .front { width: 14rem; }
+}

@@ -1,30 +1,33 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Answer, ask, type Consent, finishConnecting, savedSetup } from "@/lib/ask";
-import { CHAIN, conveyancerFor, MY_HOME, type Walk, walk } from "@/lib/chain";
-import { longDate } from "@/lib/record-type";
+import { type Consent, finishConnecting, Journey, savedSetup, type Seen, startAfresh, visitId } from "@/lib/ask";
+import { CHAIN, conveyancerFor, isDoneItself, MY_HOME, permissionRequest } from "@/lib/chain";
+import { isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
 import { KeyForm } from "./key-form";
 import { clock, StreetRow } from "./street-row";
 
 const QUESTION = "Whose move is it?";
 
-/** Keeps an address or a name on one line. */
-const whole = (name: string) => name.replaceAll(" ", "\u00a0");
+const NUMBERS = ["None", "One", "Two", "Three", "Four"];
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 type View =
   | { name: "start"; note?: string }
   | { name: "key"; then?: string }
-  | { name: "working"; who?: string; home?: string }
-  | { name: "consent"; first: boolean; consent: Consent; reply: (yes: boolean) => void }
+  | { name: "working"; who?: string; home?: string; reading?: boolean }
+  | { name: "consent"; answered: number; consent: Consent; reply: (yes: boolean) => void }
+  | { name: "window"; who: string; blocked?: boolean; open: () => void; cancel: () => void }
+  | { name: "answering"; who: string }
   | { name: "declined"; who: string }
   | { name: "reply"; text: string }
   | { name: "result"; draft?: boolean }
-  | { name: "problem"; text: string; question: string };
+  | { name: "problem"; text: string; retry: () => void };
 
-export function Street({ reachable }: { reachable: string[] }) {
+export function Street({ clientPage }: { clientPage: string }) {
   const [view, setView] = useState<View>({ name: "start" });
-  const [seen, setSeen] = useState<(Answer & { route: Walk }) | null>(null);
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const journey = useRef<Journey | null>(null);
   const page = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -62,37 +65,52 @@ export function Street({ reachable }: { reachable: string[] }) {
     );
   }, []);
 
-  const start = async (question: string) => {
-    if (!question.trim()) return;
+  /** Runs one part of the journey, then shows where it ended. */
+  const go = async (part: (journey: Journey) => Promise<string | null | void>, retry: () => void) => {
+    const now = (journey.current ??= new Journey({
+      onChange: setSeen,
+      onAsking: (who, home) => show({ name: "working", who, home }),
+      onReading: (who) => show({ name: "working", who, home: CHAIN.find((link) => link.conveyancer === who)?.home, reading: true }),
+      onConsent: (consent) =>
+        new Promise((reply) => {
+          const { records } = journey.current!.seen;
+          show({ name: "consent", answered: new Set(Object.values(records).map((r) => r.conveyancer)).size, consent, reply });
+        }),
+      onWindow: (who, url, signal) =>
+        new Promise((resolve, reject) => {
+          const cancel = () => reject(new Error("The window wasn’t opened."));
+          signal?.addEventListener("abort", cancel, { once: true });
+          const open = () => {
+            const opened = window.open(url, "_blank", "popup,width=560,height=760");
+            if (!opened) return show({ name: "window", who, blocked: true, open, cancel });
+            show({ name: "answering", who });
+            resolve(opened);
+          };
+          show({ name: "window", who, open, cancel });
+        }),
+    }));
     try {
-      if (!(await savedSetup()).key) return show({ name: "key", then: question });
-      show({ name: "working" });
-      let first = true;
-      const answer = await ask(question, reachable, (consent) =>
-        new Promise((resolve) =>
-          show({
-            name: "consent",
-            first,
-            consent,
-            reply: (yes) => {
-              first = false;
-              const home = CHAIN.find((link) => consent.request.includes(link.home))?.home;
-              show({ name: "working", ...(yes && { who: consent.conveyancer, home }) });
-              resolve(yes);
-            },
-          }),
-        ),
-      );
-      if (answer.asked.length || answer.unreachable) {
-        setSeen({ ...answer, route: walk(answer.records, MY_HOME.home) });
-        show({ name: "result" });
-      } else if (answer.declined) show({ name: "declined", who: answer.declined });
-      else show({ name: "reply", text: answer.text });
+      const text = await part(now);
+      const { seen } = now;
+      if (text) return show({ name: "reply", text });
+      setSeen(seen);
+      show(!seen.asked.length && seen.declined ? { name: "declined", who: seen.declined } : { name: "result" });
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
-      show({ name: "problem", text: text.replace(/ in ⚙ AI model settings/, ""), question });
+      show({ name: "problem", text: text.replace(/ in ⚙ AI model settings/, ""), retry });
     }
   };
+
+  const start = async (question: string) => {
+    if (!question.trim()) return;
+    if (!(await savedSetup()).key) return show({ name: "key", then: question });
+    journey.current = null;
+    setSeen(null);
+    show({ name: "working" });
+    await go(async (now) => (await now.start(question)).text, () => start(question));
+  };
+  const askClient = (home: string) => go((now) => now.askClient(home), () => askClient(home));
+  const check = (homes: string[]) => go((now) => now.check(homes), () => check(homes));
 
   const { h, sheet } = moment();
 
@@ -126,12 +144,14 @@ export function Street({ reachable }: { reachable: string[] }) {
         };
       case "working":
         return {
-          h: view.who ? `Asking ${whole(view.who)}…` : "Working out who to ask…",
-          sheet: <p className="lead">{view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
+          h: view.reading ? `Reading ${whole(view.who ?? "")}’s note…` : view.who ? `Asking ${whole(view.who)}…` : "Working out who to ask…",
+          sheet: <p className="lead">{view.reading ? "They typed a sentence instead of filling in a record. Your assistant is working out what it means." : view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
         };
       case "consent":
         return {
-          h: `${view.first ? "First" : "Next"}, ${whole(view.consent.conveyancer)}.`,
+          h: view.answered
+            ? `${NUMBERS[view.answered]} ${view.answered === 1 ? "has" : "have"} answered. Next, ${whole(view.consent.conveyancer)}.`
+            : `First, ${whole(view.consent.conveyancer)}.`,
           sheet: (
             <>
               <p className="lead">Ask {view.consent.conveyancer}’s website this?</p>
@@ -143,6 +163,25 @@ export function Street({ reachable }: { reachable: string[] }) {
               </div>
             </>
           ),
+        };
+      case "window":
+        return {
+          h: `${whole(view.who)} will ask its client.`,
+          sheet: (
+            <>
+              <p className="lead">The client answers on {view.who}’s own website, not here. In this sample, you answer for them.</p>
+              {view.blocked && <p className="warn" role="alert">Your browser blocked the window. Allow pop-ups for this page, then try again.</p>}
+              <div className="acts">
+                <button type="button" className="go" onClick={view.open}>Open the client’s page</button>
+                <button type="button" className="no" onClick={view.cancel}>Not now</button>
+              </div>
+            </>
+          ),
+        };
+      case "answering":
+        return {
+          h: "Waiting for the client’s answer.",
+          sheet: <p className="lead">{view.who}’s page is open in another window. Answer there, and this page will catch up.</p>,
         };
       case "declined":
         return { h: `We haven’t asked ${whole(view.who)}.`, sheet: <><p className="lead">You said not now, so nothing was sent.</p>{again}</> };
@@ -158,7 +197,7 @@ export function Street({ reachable }: { reachable: string[] }) {
             <>
               <p className="lead">{view.text}</p>
               <div className="acts">
-                <button type="button" className="go" onClick={() => start(view.question)}>Try again</button>
+                <button type="button" className="go" onClick={view.retry}>Try again</button>
                 <button type="button" className="no" onClick={() => show({ name: "key" })}>Change AI key</button>
               </div>
             </>
@@ -171,60 +210,151 @@ export function Street({ reachable }: { reachable: string[] }) {
 
   function result(draft: boolean | undefined, again: React.ReactNode): { h: string; sheet: React.ReactNode } {
     if (!seen) return { h: "", sheet: null };
-    const { route, records } = seen;
-    const last = records[route.path.at(-1) ?? ""];
-    const next = conveyancerFor(route.home);
-    if (!last) {
+    const { route, records, declined } = seen;
+    const here = records[route.home];
+    const who = conveyancerFor(route.home) ?? "";
+    const sourceOf = (home: string) => `${records[home].conveyancer}’s record, today ${clock(records[home].read_at)}`;
+    const back = <button type="button" className="no" onClick={() => show({ name: "result" })}>Back</button>;
+    const drafted = (label: string) => <button type="button" className="go" onClick={() => show({ name: "result", draft: true })}>{label}</button>;
+    const client = (label: string) => (
+      <p className="src">
+        Sample: <a href={`${clientPage}#${visitId()}`} target="_blank" rel="noreferrer">{label}</a>
+      </p>
+    );
+    const message = (h: string, text: string) => ({
+      h,
+      sheet: (
+        <>
+          <p className="lead">A message for your own conveyancer. You send it, not us.</p>
+          <p className="draft">{text}</p>
+          <div className="acts"><Copy text={text} />{back}</div>
+        </>
+      ),
+    });
+
+    if (route.state === "locked" && here && isLocked(here)) {
+      const source = <p className="src">{sourceOf(route.home)}</p>;
+      if (here.permission === "refused") {
+        const h = `${whole(route.home)} is keeping this private.`;
+        if (draft) return message(h, `Hello, ${who} can’t share where ${route.home} has got to, and I respect that. Could you ask them directly whether there’s anything we can do from our side? Thank you.`);
+        return {
+          h,
+          sheet: (
+            <>
+              <p className="lead">That’s their choice, and we won’t ask again. Your own conveyancer may still be able to help.</p>
+              {source}
+              <div className="acts">{drafted("Draft a note")}<button type="button" className="no" onClick={() => check([route.home])}>Check again</button></div>
+              {client("change the client’s answer")}
+            </>
+          ),
+        };
+      }
+      const asked = here.permission === "asked";
       return {
-        h: `No record came back from ${whole(next ?? "them")}.`,
-        sheet: <><p className="lead">We asked about {route.home}, but got nothing we can rely on, so we’re not showing a status for it.</p>{again}</>,
-      };
-    }
-    const source = `${last.conveyancer}’s record, today ${clock(last.read_at)}`;
-    if (route.state === "complete") {
-      const [first, ...rest] = route.blockers;
-      if (!first) return { h: "Everyone we asked is ready to exchange.", sheet: <><p className="lead">Next, your conveyancer agrees the date with the others.</p><p className="src">{source}</p>{again}</> };
-      return {
-        h: rest.length ? "Two homes have something to finish." : `It’s ${whole(first.home)}’s move.`,
-        sheet: <>{route.blockers.map((b) => <p key={b.home + b.item} className="fact">{b.home}: {b.item}, since {longDate(b.since)}</p>)}<p className="src">{source}</p>{again}</>,
-      };
-    }
-    const wait = last.waiting_for;
-    if (!wait) return { h: "", sheet: null };
-    const who = last.home === MY_HOME.home ? "Your home" : last.home;
-    const message = `Hello, your record says ${last.home} is waiting for ${wait.item}, since ${longDate(wait.since)}. Could you ask ${wait.from_conveyancer} what they’re waiting for, and let me know? Thank you.`;
-    if (draft) {
-      return {
-        h: `${who === "Your home" ? who : whole(who)} is waiting for ${whole(wait.from_home)}.`,
+        h: asked ? "Permission asked for." : `${whole(route.home)} needs its client’s permission.`,
         sheet: (
           <>
-            <p className="lead">A message for your own conveyancer. You send it, not us.</p>
-            <p className="draft">{message}</p>
+            <p className="lead">
+              {asked ? `${who} has asked its client, who hasn’t answered yet. There’s nothing you need to do.` : `${who} is right to check first. Their client can say yes or no.`}
+            </p>
+            {!asked && <p className="draft">{permissionRequest(route.home)}</p>}
+            {source}
             <div className="acts">
-              <Copy text={message} />
-              <button type="button" className="no" onClick={() => show({ name: "result" })}>Back</button>
+              {asked ? (
+                <button type="button" className="go" onClick={() => check([route.home])}>Check for an answer</button>
+              ) : (
+                <button type="button" className="go" onClick={() => askClient(route.home)}>Ask for permission</button>
+              )}
             </div>
+            {asked && client("answer as the client")}
           </>
         ),
       };
     }
+
+    if (route.state === "note" && here && "typed_note" in here) {
+      return {
+        h: `We can’t be sure what ${whole(who)} means.`,
+        sheet: <><p className="lead">They typed this, and your assistant couldn’t read it reliably. We’re not guessing.</p><p className="draft">{here.typed_note}</p><p className="src">{sourceOf(route.home)}</p>{again}</>,
+      };
+    }
+
+    if (route.state === "complete") {
+      const [first, ...rest] = route.blockers;
+      const everyone = CHAIN.every(({ home }) => records[home]);
+      const homes = route.blockers.map((b) => b.home);
+      if (!first) {
+        return {
+          h: everyone ? "Everyone’s ready to exchange." : "Everyone we asked is ready to exchange.",
+          sheet: (
+            <>
+              <p className="lead">Nothing is outstanding in the records we read. Next, your conveyancer agrees the date with the others.</p>
+              <p className="src">{sourceOf(route.home)}</p>
+              <div className="acts">
+                <button type="button" className="no" onClick={() => { startAfresh(); setSeen(null); show({ name: "start", note: "The sample is back to how it began." }); }}>Start the sample again</button>
+              </div>
+            </>
+          ),
+        };
+      }
+      const h = rest.length ? "Two homes have something to finish." : `It’s ${whole(first.home)}’s move.`;
+      const others = CHAIN.filter(({ home }) => !homes.includes(home));
+      const ready = others.every(({ home }) => isDoneItself(records[home]));
+      if (draft) {
+        const rest = ready ? `, and that the other ${NUMBERS[others.length].toLowerCase()} homes are ready to exchange once it’s in` : "";
+        return message(h, `Hello, I understand this is outstanding for ${first.home}: ${first.item.toLowerCase()}, since ${longDate(first.since)}${rest}. Could you ask ${conveyancerFor(first.home)} when they expect it? Thank you.`);
+      }
+      const record = records[first.home];
+      const shared = isLinkRecord(record) && record.permission === "granted";
+      return {
+        h,
+        sheet: (
+          <>
+            {route.blockers.map((b) => (
+              <div key={b.home + b.item}>
+                <p className="fact">{rest.length ? `${b.home}: ${b.item}` : b.item}</p>
+                <p className="lead">Since {longDate(b.since)}.{ready && !rest.length && ` The other ${NUMBERS[others.length].toLowerCase()} are ready once it’s in.`}</p>
+              </div>
+            ))}
+            <p className="src">{sourceOf(first.home)}.{shared && " Shared with their client’s permission."}</p>
+            <div className="acts">{drafted("Draft a reminder")}<button type="button" className="no" onClick={() => check(homes)}>Check again</button></div>
+            {shared && client("return the contract as the client")}
+          </>
+        ),
+      };
+    }
+
+    const last = records[route.path.at(-1) ?? ""];
+    const wait = last && isLinkRecord(last) ? last.waiting_for : null;
+    if (!last || !wait) {
+      return {
+        h: `No record came back from ${whole(who || "them")}.`,
+        sheet: <><p className="lead">We asked about {route.home}, but got nothing we can rely on, so we’re not showing a status for it.</p>{again}</>,
+      };
+    }
+    const h = `${last.home === MY_HOME.home ? "Your home" : whole(last.home)} is waiting for ${whole(wait.from_home)}.`;
+    if (draft) return message(h, `Hello, ${last.conveyancer} says ${last.home} is waiting for ${wait.item}${wait.since ? `, since ${longDate(wait.since)}` : ""}. Could you ask ${wait.from_conveyancer} what they’re waiting for, and let me know? Thank you.`);
     return {
-      h: `${who === "Your home" ? who : whole(who)} is waiting for ${whole(wait.from_home)}.`,
+      h,
       sheet: (
         <>
-          <p className="fact">{wait.item[0].toUpperCase() + wait.item.slice(1)}</p>
+          <p className="fact">{capital(wait.item)}</p>
           <p className="lead">
-            Since {longDate(wait.since)}.{" "}
+            {wait.since && `Since ${longDate(wait.since)}. `}
             {route.state === "loop"
               ? "The records point back to a home we’ve already asked, so someone’s record is out of date."
-              : reachable.includes(wait.from_conveyancer)
-                ? `We asked ${wait.from_conveyancer}, but no record came back.`
-                : `${wait.from_conveyancer} acts for that home, and has no website assistant we can ask.`}
+              : declined
+                ? `You said not now to ${declined}, so we stopped there.`
+                : `We asked ${wait.from_conveyancer}, but no record came back.`}
           </p>
-          <p className="src">{source}</p>
+          <p className="src">{sourceOf(last.home)}</p>
           <div className="acts">
-            <button type="button" className="go" onClick={() => show({ name: "result", draft: true })}>Draft a message</button>
-            <button type="button" className="no" onClick={() => show({ name: "start" })}>Ask again</button>
+            {route.state === "unread" ? (
+              <button type="button" className="go" onClick={() => check([route.home])}>Ask {wait.from_conveyancer}</button>
+            ) : (
+              drafted("Draft a message")
+            )}
+            {route.state === "unread" && <button type="button" className="no" onClick={() => show({ name: "result", draft: true })}>Draft a message</button>}
           </div>
         </>
       ),

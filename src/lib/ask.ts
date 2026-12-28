@@ -1,20 +1,33 @@
-import { conveyancerFor, MY_HOME, questionFor, type Records, type ReadRecord, walk } from "./chain";
+import { CHAIN, conveyancerFor, fromNote, isTheirs, MY_HOME, permissionRequest, questionFor, type ReadRecord, type Records, unreadHomes, type Walk, walk } from "./chain";
+import { CONVEYANCERS } from "./conveyancers";
+import type { TypedNote } from "./record-type";
 
 export type Consent = { conveyancer: string; request: string };
 export type Provider = { name: string; keyUrl: string; router: string; model: string; accessNote: string };
 export type Setup = { key: string; router: string; model: string; name?: string };
-export type Answer = { records: Records; asked: string[]; declined: string | null; unreachable: boolean; text: string };
+export type Seen = { records: Records; route: Walk; asked: string[]; declined: string | null; failed: string[] };
+export type Hooks = {
+  /** Shows the exact words before they are sent. Nothing goes to a conveyancer without a yes. */
+  onConsent: (consent: Consent) => Promise<boolean>;
+  onAsking: (conveyancer: string, home: string) => void;
+  onReading: (conveyancer: string) => void;
+  /** Another site's own window must be opened by the visitor's own click. */
+  onWindow: (conveyancer: string, url: string, signal?: AbortSignal) => Promise<Window>;
+  onChange: (seen: Seen) => void;
+};
 
-type Turn = { text: string; slyData?: Record<string, ReadRecord> };
-type TraceEvent = { phase: string; kind: string; status?: string };
+type Reading = { waiting_on: string; own_side_done: boolean };
+type Private = Record<string, unknown>;
+type Turn = { text: string; slyData?: Private };
 type Engine = {
   onConsent: (info: { peerLabel: string; requestText: string }) => Promise<"allow" | "decline">;
-  runTurn: (question: string) => Promise<Turn>;
+  runTurn: (question: string, options?: { slyData?: Private }) => Promise<Turn>;
 };
 type Runtime = {
   Engine: new (options: object) => Engine;
-  TraceBus: new () => { events: TraceEvent[] };
+  TraceBus: new () => object;
 };
+type Windows = { setActionWindowPrompt: (prompt: (info: { url: string; signal?: AbortSignal }) => Promise<Window>) => void };
 type Keys = {
   loadTabByokSetup: () => Setup;
   upsertByokProfile: (setup: Setup) => { profile: Setup | null };
@@ -24,9 +37,6 @@ type Connect = { OpenRouterConnect: { connect: (label: string, report: (text: st
 
 /** The challenge's runtime is served as published, outside the app's own bundle. */
 const load = <T,>(file: string): Promise<T> => import(/* turbopackIgnore: true */ /* webpackIgnore: true */ `/runtime/${file}`);
-
-/** The steps that reach another website. */
-const REMOTE = new Set(["remote_fetch", "remote_call"]);
 
 /** The key stays in this browser. It goes only to the AI provider, never to our server. */
 export const savedSetup = async () => (await load<Keys>("byok.js")).loadTabByokSetup();
@@ -47,62 +57,194 @@ export const connectOpenRouter = async (report: (text: string) => void) =>
 
 export const finishConnecting = async () => (await load<Connect>("openrouter-connect.js")).OpenRouterConnect.finish();
 
+/** Picks which copy of the sample this visitor sees. It lasts as long as this tab. */
+export function visitId() {
+  const saved = sessionStorage.getItem("whose-move-visit");
+  if (saved) return saved;
+  const fresh = crypto.randomUUID();
+  sessionStorage.setItem("whose-move-visit", fresh);
+  return fresh;
+}
+export const startAfresh = () => sessionStorage.removeItem("whose-move-visit");
+
+const sameWords = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
+/** A wrong key or a used-up allowance won't fix itself. A garbled reply might. */
+const isFinal = (error: unknown) => /HTTP 4\d\d|(API|provider) key/i.test(String(error));
+
 /**
- * Asks the visitor's assistant, which asks the conveyancers' own sites. What comes back are
- * the conveyancers' records. If the assistant stops early, code asks for the missing home.
+ * One question, followed from website to website. Models carry the questions and answers; code
+ * decides who is asked next, and every fact kept here is a conveyancer's own record.
  */
-export async function ask(
-  question: string,
-  reachable: string[],
-  onConsent: (consent: Consent) => Promise<boolean>,
-): Promise<Answer> {
-  const [{ Engine, TraceBus }, setup] = await Promise.all([load<Runtime>("index.js"), savedSetup()]);
-  const records: Records = {};
-  const asked: string[] = [];
-  let declined: string | null = null;
-  let unreachable = false;
-  let failure: unknown = null;
-  const approved = new Set<string>();
+export class Journey {
+  private records: Records = {};
+  private asked: string[] = [];
+  private declined: string | null = null;
+  private failed: string[] = [];
+  private approved = new Set<string>();
+  private hooks: Hooks;
 
-  const run = async (message: string) => {
-    const trace = new TraceBus();
-    // A clean start each time, so an earlier answer can't colour this one.
-    const engine = new Engine({ originUrl: location.origin, trace, byokKey: setup.key, routerOverride: setup.router, modelOverride: setup.model });
-    engine.onConsent = async ({ peerLabel, requestText }) => {
-      // A second try may repeat the very same request without a second approval. Any other wording asks again.
-      const same = `${peerLabel}: ${requestText}`;
-      const yes = !declined && (approved.has(same) || (await onConsent({ conveyancer: peerLabel, request: requestText })));
-      if (yes) {
-        approved.add(same);
-        asked.push(peerLabel);
-      }
-      else declined = peerLabel;
-      return yes ? "allow" : "decline";
-    };
-    let turn: Turn;
-    try {
-      turn = await engine.runTurn(message);
-      failure = null;
-    } catch (error) {
-      // A wrong key or a used-up allowance won't fix itself. A garbled reply might, so try once more.
-      if (/HTTP 4\d\d|key/i.test(String(error))) throw error;
-      failure = error;
-      return "";
-    } finally {
-      unreachable ||= trace.events.some((event) => REMOTE.has(event.kind) && event.status === "error");
-    }
-    for (const record of Object.values(turn.slyData ?? {})) records[record.home] = record;
-    return turn.text;
-  };
-
-  const text = await run(question);
-  const aboutTheChain = asked.length > 0 || Boolean(failure) || /whose move/i.test(question);
-  for (let tries = 0; aboutTheChain && !declined && tries < 2; tries++) {
-    const { state, home } = walk(records, MY_HOME.home);
-    const conveyancer = conveyancerFor(home);
-    if (state !== "unread" || !conveyancer || !reachable.includes(conveyancer)) break;
-    await run(`Skip step 1. Ask ${conveyancer}: "${questionFor(home)}"`);
+  constructor(hooks: Hooks) {
+    this.hooks = hooks;
   }
-  if (failure && !Object.keys(records).length) throw failure;
-  return { records, asked, declined, unreachable, text };
+
+  get seen(): Seen {
+    return { records: { ...this.records }, route: walk(this.records, MY_HOME.home), asked: [...this.asked], declined: this.declined, failed: [...this.failed] };
+  }
+
+  /** Puts the visitor's own question to their assistant. If it asked nobody, its reply comes back as text. */
+  async start(question: string): Promise<{ text: string | null }> {
+    let broken: unknown = null;
+    let text = "";
+    let aboutTheChain = /whose move/i.test(question);
+    try {
+      const turn = await this.run("", question, async (conveyancer, request) => {
+        aboutTheChain = true;
+        // A request that doesn't name the visitor's home can't be answered, so it isn't worth a card.
+        return request.includes(MY_HOME.home) && this.consent({ conveyancer, request });
+      });
+      text = turn.text;
+      aboutTheChain ||= /on your street/i.test(text); // it says it asked, so make sure someone does
+      this.keep(turn.slyData, MY_HOME.conveyancer);
+    } catch (error) {
+      if (isFinal(error)) throw error;
+      broken = error;
+    }
+    if (!aboutTheChain && !broken) return { text };
+    await this.follow();
+    if (broken && !this.asked.length && !this.declined) throw broken;
+    return { text: null };
+  }
+
+  /** Goes from record to record until the chain ends, someone must decide, or nothing more comes back. */
+  async follow() {
+    const tried = new Set<string>();
+    while (!this.declined) {
+      const { state, home } = walk(this.records, MY_HOME.home);
+      const next = state === "complete" ? CHAIN.find((link) => !this.records[link.home])?.home : home;
+      if (!next || tried.has(`${state} ${next}`) || state === "locked" || state === "loop") return;
+      tried.add(`${state} ${next}`);
+      if (state === "note") await this.readNote(this.records[next] as TypedNote & { read_at: string });
+      else await this.askAbout(next);
+    }
+  }
+
+  /** Reads homes again, in the words the visitor already approved. */
+  async check(homes: string[]) {
+    this.declined = null;
+    for (const home of homes) await this.askAbout(home, [home]);
+    await this.follow();
+  }
+
+  /** Asks a conveyancer to ask its client. The conveyancer's own server keeps the answer. */
+  async askClient(home: string) {
+    const conveyancer = conveyancerFor(home)!;
+    const request = permissionRequest(home);
+    this.approved.add(`${conveyancer}: ${request}`); // the button showed these words
+    this.hooks.onAsking(conveyancer, home);
+    const before = this.records[home];
+    let reached = false;
+    const onWindow = (url: string, signal?: AbortSignal) => {
+      reached = true;
+      return this.hooks.onWindow(conveyancer, url, signal);
+    };
+    // An assistant may reply without passing the request on. Until the client's page has been offered, try again.
+    for (let tries = 0; tries < 3 && !reached && this.records[home] === before; tries++) {
+      try {
+        const allow = (who: string, words: string) => this.consent({ conveyancer: who, request: words });
+        const turn = await this.run(`${this.pathTo(conveyancer)}/client`, request, allow, { visit: visitId() }, 1, onWindow);
+        this.keep(turn.slyData, conveyancer);
+      } catch (error) {
+        if (isFinal(error)) throw error;
+      }
+    }
+    // If the window was closed early, the conveyancer's own record still says where things stand.
+    if (this.records[home] === before) {
+      this.approved.add(`${conveyancer}: ${questionFor(home)}`);
+      await this.askAbout(home, [home]);
+    }
+    await this.follow();
+  }
+
+  private async consent(consent: Consent) {
+    const words = `${consent.conveyancer}: ${consent.request.trim()}`;
+    const yes = this.approved.has(words) || (await this.hooks.onConsent(consent));
+    if (yes) {
+      this.approved.add(words);
+      if (!this.asked.includes(consent.conveyancer)) this.asked.push(consent.conveyancer);
+      this.hooks.onAsking(consent.conveyancer, CHAIN.find((link) => consent.request.includes(link.home))?.home ?? "");
+    } else this.declined = consent.conveyancer;
+    return yes;
+  }
+
+  /** The visitor sees the question at once, while the assistant that will carry it gets ready. */
+  private async askAbout(home: string, homes = unreadHomes(this.records, conveyancerFor(home) ?? "")) {
+    const conveyancer = conveyancerFor(home);
+    if (!conveyancer) return;
+    const request = questionFor(...homes);
+    const before = this.records[home];
+    const decision = this.consent({ conveyancer, request });
+    const carry = () =>
+      this.run(this.pathTo(conveyancer), request, async (who, words) => {
+        // The card on screen is answered first. Other words, or another conveyancer, need a card of their own.
+        const yes = await decision;
+        return who === conveyancer && sameWords(words, request) ? yes : yes && this.consent({ conveyancer: who, request: words });
+      }, { visit: visitId() }).then(
+        (turn) => ({ turn, error: null }),
+        (error: unknown) => ({ turn: null, error }),
+      );
+    let carried = carry();
+    if (!(await decision)) return;
+    for (let tries = 0; tries < 2 && !this.declined; tries++) {
+      const { turn, error } = await carried;
+      if (isFinal(error)) throw error;
+      this.keep(turn?.slyData, conveyancer);
+      if (this.records[home] !== before) break;
+      if (!tries) carried = carry();
+    }
+    this.failed = this.failed.filter((h) => h !== home);
+    if (this.records[home] === before && !this.declined) this.failed.push(home);
+    this.hooks.onChange(this.seen);
+  }
+
+  private async readNote(note: TypedNote & { read_at: string }) {
+    this.hooks.onReading(note.conveyancer);
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const { slyData } = await this.run("/reader", `The note: ${note.typed_note}`, async () => false, { note: note.typed_note });
+        const record = slyData?.reading ? fromNote(note, slyData.reading as Reading) : null;
+        if (!record) continue;
+        this.records[note.home] = record;
+        return this.hooks.onChange(this.seen);
+      } catch (error) {
+        if (isFinal(error)) throw error;
+      }
+    }
+  }
+
+  private pathTo = (conveyancer: string) => `/ask/${CONVEYANCERS.find((c) => c.name === conveyancer)?.slug}`;
+
+  /** Keeps a conveyancer's records about its own homes, and nothing else it may send. */
+  private keep(slyData: Private | undefined, conveyancer: string) {
+    for (const value of Object.values(slyData ?? {})) {
+      const record = value as ReadRecord;
+      if (record?.home && isTheirs(record, conveyancer)) this.records[record.home] = record;
+    }
+    this.hooks.onChange(this.seen);
+  }
+
+  /** One message to one of this site's assistants, with a clean start so an earlier answer can't colour it. */
+  private async run(path: string, message: string, allow: (conveyancer: string, request: string) => Promise<boolean>, slyData?: Private, tries = 2, onWindow?: (url: string, signal?: AbortSignal) => Promise<Window>): Promise<Turn> {
+    const [{ Engine, TraceBus }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<Windows>("action-transport.js"), savedSetup()]);
+    // No other site may open a window unless the visitor has just asked for that.
+    setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));
+    for (let left = tries; ; ) {
+      const engine = new Engine({ originUrl: location.origin + path, trace: new TraceBus(), byokKey: setup.key, routerOverride: setup.router, modelOverride: setup.model });
+      engine.onConsent = async ({ peerLabel, requestText }) => (!this.declined && (await allow(peerLabel, requestText)) ? "allow" : "decline");
+      try {
+        return await engine.runTurn(message, { slyData });
+      } catch (error) {
+        if (isFinal(error) || --left < 1) throw error;
+      }
+    }
+  }
 }

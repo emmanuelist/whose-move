@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { longDate, type LinkRecord } from "@/lib/record-type";
+import type { ReadRecord } from "@/lib/chain";
+import { isLinkRecord, isLocked, longDate } from "@/lib/record-type";
 
-type ReadRecord = LinkRecord & { read_at: string };
 type Turn = { text: string; slyData?: Record<string, ReadRecord>; privateData?: unknown[] };
 type Engine = {
   mockLLM: boolean;
@@ -32,14 +32,18 @@ function recordCard(record: ReadRecord) {
   card.className = "read";
   const facts = document.createElement("dl");
   const fact = (term: string, value: string) => facts.append(line("dt", term), line("dd", value));
-  const waiting = record.waiting_for;
-  if (waiting) {
-    fact("Waiting for", waiting.item);
-    fact("From", waiting.from_conveyancer);
-    fact("Since", longDate(waiting.since));
+  if (isLocked(record)) fact("Permission", { needed: "Our client hasn’t been asked", asked: "Our client has been asked", refused: "Our client said no" }[record.permission]);
+  else if (!isLinkRecord(record)) fact("We typed", `“${record.typed_note}”`);
+  else {
+    const waiting = record.waiting_for;
+    if (waiting) {
+      fact("Waiting for", waiting.item);
+      fact("From", waiting.from_conveyancer);
+      if (waiting.since) fact("Since", longDate(waiting.since));
+    }
+    for (const work of record.our_own_outstanding_work) fact("Still to do", `${work.item}, since ${longDate(work.since)}`);
+    if (!record.our_own_outstanding_work.length) fact("Our side", "Nothing left to do before exchange");
   }
-  for (const work of record.our_own_outstanding_work) fact("Still to do", `${work.item}, since ${longDate(work.since)}`);
-  if (!record.our_own_outstanding_work.length) fact("Our side", "Nothing left to do before exchange");
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date(record.read_at));
   card.append(line("h3", record.home), facts, line("p", `${record.conveyancer}’s record, read today at ${time}`, "source"));
   return card;

@@ -1,13 +1,15 @@
 import { HomeDefs } from "@/components/home";
 import { Street } from "@/components/street";
-import { CONVEYANCERS } from "@/lib/conveyancers";
+import { CONVEYANCERS, siteAddress } from "@/lib/conveyancers";
 import "./street.css";
+
+const asksItsClient = CONVEYANCERS.find((c) => c.shares === "with permission")!;
 
 export default function MoverPage() {
   return (
     <>
       <HomeDefs />
-      <Street reachable={CONVEYANCERS.map((c) => c.name)} />
+      <Street clientPage={`${siteAddress(asksItsClient)}/client`} />
     </>
   );
 }
