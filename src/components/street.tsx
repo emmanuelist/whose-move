@@ -107,7 +107,11 @@ export function Street({ clientPage }: { clientPage: string }) {
     journey.current = null;
     setSeen(null);
     show({ name: "working" });
-    await go(async (now) => (await now.start(question)).text, () => start(question));
+    await go(async (now) => (await now.start(question)).text, () => {
+      // Carry on from the step that failed, rather than asking everyone again.
+      const seen = journey.current?.seen;
+      return seen?.route.path.length ? check([seen.route.home]) : start(question);
+    });
   };
   const askClient = (home: string) => go((now) => now.askClient(home), () => askClient(home));
   const check = (homes: string[]) => go((now) => now.check(homes), () => check(homes));

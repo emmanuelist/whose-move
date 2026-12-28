@@ -93,25 +93,24 @@ export class Journey {
 
   /** Puts the visitor's own question to their assistant. If it asked nobody, its reply comes back as text. */
   async start(question: string): Promise<{ text: string | null }> {
-    let broken: unknown = null;
+    let broken = false;
     let text = "";
     let aboutTheChain = /whose move/i.test(question);
     try {
       const turn = await this.run("", question, async (conveyancer, request) => {
         aboutTheChain = true;
         // A request that doesn't name the visitor's home can't be answered, so it isn't worth a card.
-        return request.includes(MY_HOME.home) && this.consent({ conveyancer, request });
+        return request.includes(MY_HOME.home) && conveyancer === MY_HOME.conveyancer && this.consent({ conveyancer, request });
       });
       text = turn.text;
       aboutTheChain ||= /on your street/i.test(text); // it says it asked, so make sure someone does
       this.keep(turn.slyData, MY_HOME.conveyancer);
     } catch (error) {
       if (isFinal(error)) throw error;
-      broken = error;
+      broken = true;
     }
     if (!aboutTheChain && !broken) return { text };
     await this.follow();
-    if (broken && !this.asked.length && !this.declined) throw broken;
     return { text: null };
   }
 
@@ -150,11 +149,13 @@ export class Journey {
     // An assistant may reply without passing the request on. Until the client's page has been offered, try again.
     for (let tries = 0; tries < 3 && !reached && this.records[home] === before; tries++) {
       try {
-        const allow = (who: string, words: string) => this.consent({ conveyancer: who, request: words });
+        // Words the visitor didn't approve are never sent. Only if the assistant keeps changing them is there a new card.
+        const allow = async (who: string, words: string) =>
+          ((who === conveyancer && sameWords(words, request)) || tries === 2) && this.consent({ conveyancer: who, request: words });
         const turn = await this.run(`${this.pathTo(conveyancer)}/client`, request, allow, { visit: visitId() }, 1, onWindow);
         this.keep(turn.slyData, conveyancer);
       } catch (error) {
-        if (isFinal(error)) throw error;
+        if (isFinal(error) || (tries === 2 && !reached)) throw error;
       }
     }
     // If the window was closed early, the conveyancer's own record still says where things stand.
@@ -183,23 +184,25 @@ export class Journey {
     const request = questionFor(...homes);
     const before = this.records[home];
     const decision = this.consent({ conveyancer, request });
-    const carry = () =>
+    const carry = (last: boolean) =>
       this.run(this.pathTo(conveyancer), request, async (who, words) => {
-        // The card on screen is answered first. Other words, or another conveyancer, need a card of their own.
+        // The card on screen is answered first. Other words are dropped and tried again, then need a card of their own.
         const yes = await decision;
-        return who === conveyancer && sameWords(words, request) ? yes : yes && this.consent({ conveyancer: who, request: words });
+        if (who === conveyancer && sameWords(words, request)) return yes;
+        return yes && last && this.consent({ conveyancer: who, request: words });
       }, { visit: visitId() }).then(
         (turn) => ({ turn, error: null }),
         (error: unknown) => ({ turn: null, error }),
       );
-    let carried = carry();
+    let carried = carry(false);
     if (!(await decision)) return;
     for (let tries = 0; tries < 2 && !this.declined; tries++) {
       const { turn, error } = await carried;
       if (isFinal(error)) throw error;
       this.keep(turn?.slyData, conveyancer);
       if (this.records[home] !== before) break;
-      if (!tries) carried = carry();
+      if (tries && error) throw error; // the assistant never got through, so don't say anyone was asked
+      if (!tries) carried = carry(true);
     }
     this.failed = this.failed.filter((h) => h !== home);
     if (this.records[home] === before && !this.declined) this.failed.push(home);
@@ -216,7 +219,7 @@ export class Journey {
         this.records[note.home] = record;
         return this.hooks.onChange(this.seen);
       } catch (error) {
-        if (isFinal(error)) throw error;
+        if (isFinal(error) || tries) throw error;
       }
     }
   }

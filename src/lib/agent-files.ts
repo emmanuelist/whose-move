@@ -224,7 +224,7 @@ const askEntry = (c: Conveyancer, folder: string): Entry => ({
   sample_queries: [questionFor(c.homes[0])],
 });
 
-const askNetwork = (c: Conveyancer, peer = address(c)) => ({
+const askNetwork = (c: Conveyancer, peer = address(c), always?: string) => ({
   llm_config: { model_name: MODEL },
   max_steps: 6,
   link_labels: { [peer]: c.name },
@@ -232,7 +232,7 @@ const askNetwork = (c: Conveyancer, peer = address(c)) => ({
     {
       name: `${c.network}_messenger`,
       function: { description: `Passes one request to ${c.name}.` },
-      instructions: `You pass one request to ${c.name}'s website. Call its tool once, with the visitor's request exactly as written. Add nothing and leave nothing out. Then reply "Done." and nothing else.`,
+      instructions: `You pass one request to ${c.name}'s website. Call its tool once, with ${always ? `exactly this request: "${always}"` : "the visitor's request exactly as written."} Copy every word and mark. Add nothing and leave nothing out. Then reply "Done." and nothing else.`,
       allow: {
         to_downstream: { sly_data: needsPermission(c) ? ["visit"] : [] },
         from_downstream: { sly_data: keysOf(c) },
@@ -312,7 +312,7 @@ export const moverFiles: Record<string, () => { type: string; body: string }> = 
   ...Object.fromEntries(
     askingClients.flatMap((c) => [
       [`ask/${c.slug}/client/agent-manifest.json`, () => json(moverSite([permitEntry(c, "./")], [c]))],
-      [`ask/${c.slug}/client/${permitName(c)}.network.json`, () => json(askNetwork(c, `${siteAddress(c)}/${permissionName(c)}`))],
+      [`ask/${c.slug}/client/${permitName(c)}.network.json`, () => json(askNetwork(c, `${siteAddress(c)}/${permissionName(c)}`, permissionRequest(c.homes[0])))],
       [`ask/${c.slug}/client/links.json`, () => links(permitName(c))],
     ]),
   ),
