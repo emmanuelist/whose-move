@@ -5,7 +5,7 @@ type Send = typeof fetch;
  * which can be a megabyte. This asks for it once, and won't let a slow one hold up a message:
  * without a list the chat carries on, and the provider itself says if a model doesn't exist.
  */
-export function quickModelList(send: Send, limit = 2000): Send {
+export function quickModelList(send: Send, limit = 800): Send {
   const lists = new Map<string, Promise<Response>>();
   return async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
