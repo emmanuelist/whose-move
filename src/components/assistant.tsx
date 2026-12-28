@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { handleFreeLimits } from "@/lib/free-limits";
+import { quickModelList } from "@/lib/model-list";
 import type { ReadRecord } from "@/lib/chain";
 import { isLinkRecord, isLocked, longDate } from "@/lib/record-type";
 
@@ -61,6 +62,7 @@ export function Assistant({ homes }: { homes: string[] }) {
 
     const start = async () => {
       handleFreeLimits();
+      window.fetch = quickModelList(window.fetch.bind(window));
       const runtime = "/runtime/index.js"; // served as published, outside the app's own bundle
       const { boot } = await import(/* turbopackIgnore: true */ /* webpackIgnore: true */ runtime);
       engine = (await boot("#agent-app", { originUrl: location.origin })).engine as Engine;
