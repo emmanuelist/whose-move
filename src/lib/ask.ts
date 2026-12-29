@@ -92,15 +92,19 @@ const sameWords = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.
 /**
  * This site's own assistants are finished once a conveyancer has answered or a reading was
  * accepted, so the model isn't called again just to say so. That saves a visitor's free
- * allowance. The conveyancers' assistants run exactly as they publish them.
+ * allowance. Free models sometimes reply without doing the job. One that has a job to do is
+ * asked again, up to twice. The conveyancers' assistants run exactly as they publish them.
  */
-const endWhenDone = (runner: Runner): Runner => (context, ...rest) => {
+const seeItDone = (runner: Runner, hasJob: boolean): Runner => (context, ...rest) => {
   if (!context.isTop) return runner(context, ...rest);
   const chat: Model["chat"] = async (request) => {
     const last = request.messages.at(-1);
     const unfinished = /"ok":\s*false|^The user declined/.test(last?.content ?? "");
     const done = last?.role === "tool" && last.name !== "website_get_my_move" && !unfinished;
-    return done ? { content: "I have asked. The answer is on your street.", toolCalls: [] } : context.llm.chat(request);
+    if (done) return { content: "I have asked. The answer is on your street.", toolCalls: [] };
+    let reply = await context.llm.chat(request);
+    for (let again = 0; again < 2 && hasJob && last?.role === "user" && !reply.toolCalls.length; again++) reply = await context.llm.chat(request);
+    return reply;
   };
   return runner({ ...context, llm: { chat } }, ...rest);
 };
@@ -233,13 +237,14 @@ export class Journey {
       );
     let carried = carry(false);
     if (!(await decision)) return;
-    for (let tries = 0; tries < 2 && !this.declined; tries++) {
+    // A conveyancer's assistant may also reply without looking at its record, so there are three tries.
+    for (let tries = 0; tries < 3 && !this.declined; tries++) {
       const { turn, error } = await carried;
       if (isFinal(error)) throw error;
       this.keep(turn?.slyData, conveyancer);
       if (this.records[home] !== before) break;
       if (tries && error) throw error; // the assistant never got through, so don't say anyone was asked
-      if (!tries) carried = carry(true);
+      if (tries < 2) carried = carry(tries === 1);
     }
     this.failed = this.failed.filter((h) => h !== home);
     if (this.records[home] === before && !this.declined) this.failed.push(home);
@@ -280,7 +285,7 @@ export class Journey {
     setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));
     for (let left = tries; ; ) {
       const engine = new Engine({ originUrl: location.origin + path, trace: new TraceBus(), byokKey: setup.key, routerOverride: setup.router, modelOverride: setup.model });
-      engine.agentRunner = endWhenDone(runAgentManual);
+      engine.agentRunner = seeItDone(runAgentManual, path !== ""); // the first assistant may turn a question down
       engine.onConsent = async ({ peerLabel, requestText }) => (!this.declined && (await allow(peerLabel, requestText)) ? "allow" : "decline");
       try {
         return await engine.runTurn(message, { slyData });
