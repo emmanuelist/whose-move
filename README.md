@@ -111,6 +111,8 @@ node tests/local-sites.mjs
 
 With both running, `node tests/whole-chain.mjs` goes through the whole chain. The other checks are `pnpm lint`, `pnpm typecheck` and `pnpm test`. GitHub runs all of them on every change.
 
-## What we built and what we didn't
+## Licence and what we built
+
+The code is under the [Apache 2.0 licence](LICENSE), so you can reuse it.
 
 `public/runtime/` is the [Open Agentic Web runtime](https://github.com/cognizant-ai-labs/agentic-web), unchanged, under its own Apache 2.0 licence. The rest was written for this project, with help from an AI coding assistant, Claude Code.
