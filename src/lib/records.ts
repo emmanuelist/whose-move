@@ -57,7 +57,7 @@ const RECORDS: Record<string, FirmRecord[]> = {
   ],
 };
 
-/** 8 Church Street's file. Nothing in it leaves this server until the client has agreed. */
+/** 8 Church Street's file. Only the client's own page shows what is outstanding until the client has agreed. */
 const HELD: LinkRecord = {
   home: "8 Church Street",
   conveyancer: "Dunmore Legal",

@@ -1,0 +1,21 @@
+# Whose Move
+
+> Everyone in your house chain says they're waiting on someone else. Whose Move finds what they're all waiting for.
+
+A working demonstration for home movers in England and Wales. Each conveyancer's website has its own assistant, built on the Open Agentic Web runtime. The mover's assistant asks them one at a time, each after the mover agrees, until it reaches the home that everyone is waiting for. The homes, conveyancers, clients and dates are made up.
+
+Facts come from the conveyancers' own records, not from AI text. One conveyancer can say nothing about what is outstanding until its client agrees on that conveyancer's own website.
+
+## Sites
+
+- [Whose Move](https://whose-move.vercel.app): the mover's page. [Its published assistants](https://whose-move.vercel.app/agent-manifest.json)
+- [Alder & Finch](https://whose-move-alder-finch.vercel.app): a full record for 14 Mill Lane and 52 Harbour View. [Its published assistant](https://whose-move-alder-finch.vercel.app/agent-manifest.json)
+- [Briarwood Law](https://whose-move-briarwood-law.vercel.app): a typed note for 3 Orchard Close. [Its published assistant](https://whose-move-briarwood-law.vercel.app/agent-manifest.json)
+- [Copperfield & Co](https://whose-move-copperfield-co.vercel.app): a full record for 27 Station Road. [Its published assistant](https://whose-move-copperfield-co.vercel.app/agent-manifest.json)
+- [Dunmore Legal](https://whose-move-dunmore-legal.vercel.app): nothing about what 8 Church Street is waiting for until its client agrees. [Its published assistants](https://whose-move-dunmore-legal.vercel.app/agent-manifest.json)
+
+## Limits
+
+- No real conveyancer publishes this today, and it has not been tested with people who are moving home.
+- The five sites have separate web addresses but share one server and one codebase.
+- Visitors bring their own AI key, which stays in their browser and goes only to the provider they choose.
