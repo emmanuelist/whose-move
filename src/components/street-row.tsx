@@ -1,7 +1,7 @@
 import { StreetFront } from "./home";
 import type { Seen } from "@/lib/ask";
 import { CHAIN, isDoneItself, MY_HOME } from "@/lib/chain";
-import { isLinkRecord, isLocked, longDate } from "@/lib/record-type";
+import { isLinkRecord, isLocked, longDate, tied } from "@/lib/record-type";
 
 /** Every state a home can show. The wording is fixed, and each has its own window shape. */
 type State = "wait" | "private" | "asked" | "once" | "owes" | "ready" | "new" | "none";
@@ -56,7 +56,7 @@ function describe(home: string, conveyancer: string, seen: Seen | null): Shown {
   const said = typed ? `Typed by ${conveyancer}, ${longDate(record.updated_on)}` : `${conveyancer}’s record, ${clock(record.read_at)}`;
   if (isLocked(record)) {
     const state = record.permission === "asked" ? "asked" : "private";
-    return { state, words: WORDS[state], said };
+    return { state, words: record.permission === "refused" ? "Keeping this private" : WORDS[state], said };
   }
   if (!isLinkRecord(record)) return { state: "wait", words: "Typed a note", said, typed };
   const [work] = record.our_own_outstanding_work;
@@ -82,7 +82,7 @@ export function StreetRow({ seen, asking }: { seen: Seen | null; asking?: string
                 {home === MY_HOME.home && <> <span className="you">Your home</span></>}
               </b>
               <span className="st">{words}</span>
-              {typed && <q className="typed">{typed}</q>}
+              {typed && <q className="typed">{tied(typed)}</q>}
               <span className="said">{home === asking ? `Asking ${conveyancer}…` : said}</span>
             </div>
           </li>

@@ -86,7 +86,9 @@ export function Assistant({ homes }: { homes: string[] }) {
         // Private data from earlier questions comes back too, so show only what was read just now.
         const fresh = Object.values(turn.slyData ?? {}).filter((record) => record.read_at >= asked);
         setTimeout(() => find("#ns-msgs")?.append(...fresh.map(recordCard)), 50);
-        return { ...turn, privateData: [] }; // the card replaces the panel's raw printout
+        // A note is shown only as it was typed. A model may reword it, so its version isn't kept.
+        const text = fresh.length && fresh.every((record) => "typed_note" in record) ? "This is what we typed, word for word." : turn.text;
+        return { ...turn, text, privateData: [] }; // the card replaces the panel's raw printout
       };
     };
 

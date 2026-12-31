@@ -5,7 +5,7 @@ import { Assistant } from "@/components/assistant";
 import { Home, HomeDefs } from "@/components/home";
 import { questionFor } from "@/lib/chain";
 import { type Conveyancer, CONVEYANCERS, findConveyancer } from "@/lib/conveyancers";
-import { type FirmRecord, isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
+import { type FirmRecord, isLinkRecord, isLocked, longDate, tied, whole } from "@/lib/record-type";
 import { recordsFor } from "@/lib/records";
 import "./conveyancer.css";
 
@@ -30,7 +30,7 @@ const AGREED: Record<Conveyancer["shares"], string> = {
 /** What the page can say without anyone asking. */
 function Status({ record }: { record: FirmRecord }) {
   if (isLocked(record)) return <p>We can’t say what this home is waiting for <b>without our client’s permission</b>. Someone in the chain can ask for it.</p>;
-  if (!isLinkRecord(record)) return <blockquote>{record.typed_note}</blockquote>;
+  if (!isLinkRecord(record)) return <blockquote>{tied(record.typed_note)}</blockquote>;
   return (
     <>
       {record.waiting_for && (

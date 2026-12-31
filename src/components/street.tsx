@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Consent, finishConnecting, getReady, Journey, savedSetup, type Seen, startAfresh, visitId } from "@/lib/ask";
 import { dayUsedUp, WAITING } from "@/lib/free-limits";
 import { CHAIN, conveyancerFor, isDoneItself, MY_HOME, permissionRequest } from "@/lib/chain";
-import { isLinkRecord, isLocked, longDate, whole } from "@/lib/record-type";
+import { isLinkRecord, isLocked, longDate, tied, whole } from "@/lib/record-type";
 import { KeyForm } from "./key-form";
 import { clock, StreetRow } from "./street-row";
 
@@ -15,7 +15,8 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 type View =
   | { name: "start"; note?: string }
-  | { name: "key"; then?: string }
+  /** `after` is what to do once a key is saved, and `back` is where Back goes. */
+  | { name: "key"; after?: () => void; back?: View }
   | { name: "working"; who?: string; home?: string; reading?: boolean }
   | { name: "consent"; answered: number; consent: Consent; reply: (yes: boolean) => void }
   | { name: "window"; who: string; blocked?: boolean; open: () => void; cancel: () => void }
@@ -23,14 +24,13 @@ type View =
   | { name: "declined"; who: string }
   | { name: "reply"; text: string }
   | { name: "result"; draft?: boolean }
-  | { name: "problem"; text: string; retry: () => void };
+  | { name: "problem"; h: string; text: string; needsKey: boolean; retry: () => void };
 
 export function Street({ clientPage }: { clientPage: string }) {
   const [view, setView] = useState<View>({ name: "start" });
   const [seen, setSeen] = useState<Seen | null>(null);
   const [waiting, setWaiting] = useState(false);
   const journey = useRef<Journey | null>(null);
-  const page = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -43,21 +43,6 @@ export function Street({ clientPage }: { clientPage: string }) {
   useEffect(() => {
     if (moved.current && view.name !== "key") title.current?.focus();
   }, [view]);
-
-  // The sky ends where the pavement starts, however tall the text above is.
-  useLayoutEffect(() => {
-    const main = page.current;
-    const front = main?.querySelector(".front");
-    if (!main || !front) return;
-    const place = () => {
-      const { top, height } = front.getBoundingClientRect();
-      main.style.setProperty("--horizon", `${top - main.getBoundingClientRect().top + (height * 260) / 290}px`);
-    };
-    const watch = new ResizeObserver(place);
-    watch.observe(main);
-    watch.observe(front.closest("ol")!.previousElementSibling!);
-    return () => watch.disconnect();
-  }, []);
 
   // The AI provider's limit for this minute is reached, or has passed.
   useEffect(() => {
@@ -106,14 +91,19 @@ export function Street({ clientPage }: { clientPage: string }) {
       setSeen(seen);
       show(!seen.asked.length && seen.declined ? { name: "declined", who: seen.declined } : { name: "result" });
     } catch (error) {
-      const text = dayUsedUp(error) ?? (error instanceof Error ? error.message : String(error));
-      show({ name: "problem", text: text.replace(/ in ⚙ AI model settings/, ""), retry });
+      const { status } = Object(error) as { status?: number };
+      const usedUp = dayUsedUp(error);
+      const kept = Object.keys(now.seen.records).length ? " What we’ve found so far is kept." : "";
+      if (usedUp) return show({ name: "problem", h: "Today’s AI allowance is used up.", text: usedUp + kept, needsKey: true, retry });
+      if (status === 401) return show({ name: "problem", h: "That AI key didn’t work.", text: `Your AI provider didn’t accept it. Check you copied all of it, or use a new one.${kept}`, needsKey: true, retry });
+      const text = error instanceof Error ? error.message : String(error);
+      show({ name: "problem", h: "Your assistant couldn’t finish.", text: text.replace(/ in ⚙ AI model settings/, ""), needsKey: status === 403, retry });
     }
   };
 
   const start = async (question: string) => {
     if (!question.trim()) return;
-    if (!(await savedSetup()).key) return show({ name: "key", then: question });
+    if (!(await savedSetup()).key) return show({ name: "key", after: () => start(question) });
     journey.current = null;
     setSeen(null);
     show({ name: "working" });
@@ -150,8 +140,8 @@ export function Street({ clientPage }: { clientPage: string }) {
               <p className="lead">Your assistant runs in this browser, on a model you choose. A free one works.</p>
               <p className="src">Your key stays in this browser and goes only to that provider. If a free OpenRouter model is busy, another free one answers.</p>
               <KeyForm
-                onSaved={() => (view.then ? start(view.then) : show({ name: "start", note: "Your key is saved in this browser. You can ask now." }))}
-                onBack={() => show(seen ? { name: "result" } : { name: "start" })}
+                onSaved={() => (view.after ? view.after() : show({ name: "start", note: "Your key is saved in this browser. You can ask now." }))}
+                onBack={() => show(view.back ?? (seen ? { name: "result" } : { name: "start" }))}
               />
             </>
           ),
@@ -195,7 +185,7 @@ export function Street({ clientPage }: { clientPage: string }) {
       case "answering":
         return {
           h: "Waiting for the client’s answer.",
-          sheet: <p className="lead">{view.who}’s page is open in another window. Answer there, and this page will catch up.</p>,
+          sheet: <p className="lead">{view.who}’s page is open in another window. Answer there, and this page will catch up. You can also close it without answering.</p>,
         };
       case "declined":
         return { h: `We haven’t asked ${whole(view.who)}.`, sheet: <><p className="lead">You said not now, so nothing was sent.</p>{again}</> };
@@ -206,13 +196,14 @@ export function Street({ clientPage }: { clientPage: string }) {
         };
       case "problem":
         return {
-          h: "Your assistant couldn’t finish.",
+          h: view.h,
           sheet: (
             <>
               <p className="lead">{view.text}</p>
               <div className="acts">
-                <button type="button" className="go" onClick={view.retry}>Try again</button>
-                <button type="button" className="no" onClick={() => show({ name: "key" })}>Change AI key</button>
+                {/* Only a new key helps with some problems, so then it comes first. */}
+                <button type="button" className={view.needsKey ? "go" : "no"} onClick={() => show({ name: "key", after: view.retry, back: view })}>Change AI key</button>
+                <button type="button" className={view.needsKey ? "no" : "go"} onClick={view.retry}>Try again</button>
               </div>
             </>
           ),
@@ -240,7 +231,7 @@ export function Street({ clientPage }: { clientPage: string }) {
       sheet: (
         <>
           <p className="lead">A message for your own conveyancer. You send it, not us.</p>
-          <p className="draft">{text}</p>
+          <p className="draft">{tied(text)}</p>
           <div className="acts"><Copy text={text} />{back}</div>
         </>
       ),
@@ -287,9 +278,18 @@ export function Street({ clientPage }: { clientPage: string }) {
     }
 
     if (route.state === "note" && here && "typed_note" in here) {
+      const h = `We can’t be sure what ${whole(who)} means.`;
+      if (draft) return message(h, `Hello, ${who}’s note about ${route.home} says: “${here.typed_note}” Could you ask them what they’re waiting for, and let me know? Thank you.`);
       return {
-        h: `We can’t be sure what ${whole(who)} means.`,
-        sheet: <><p className="lead">They typed this, and your assistant couldn’t read it reliably. We’re not guessing.</p><p className="draft">{here.typed_note}</p><p className="src">{sourceOf(route.home)}</p>{again}</>,
+        h,
+        sheet: (
+          <>
+            <p className="lead">They typed this, and your assistant couldn’t read it reliably. We’re not guessing.</p>
+            <p className="draft">{tied(here.typed_note ?? "")}</p>
+            <p className="src">{sourceOf(route.home)}</p>
+            <div className="acts">{drafted("Draft a message")}<button type="button" className="no" onClick={() => check([route.home])}>Check again</button></div>
+          </>
+        ),
       };
     }
 
@@ -303,7 +303,7 @@ export function Street({ clientPage }: { clientPage: string }) {
           sheet: (
             <>
               <p className="lead">Nothing is outstanding in the records we read. Next, your conveyancer agrees the date with the others.</p>
-              <p className="src">{sourceOf(route.home)}</p>
+              <p className="src">{everyone ? "From all four conveyancers’ records, read today." : sourceOf(route.home)}</p>
               <div className="acts">
                 <button type="button" className="no" onClick={() => { startAfresh(); setSeen(null); show({ name: "start", note: "The sample is back to how it began." }); }}>Start the sample again</button>
               </div>
@@ -378,7 +378,6 @@ export function Street({ clientPage }: { clientPage: string }) {
   const found = view.name === "result" && seen?.route.state === "complete" && seen.route.blockers.length > 0;
   return (
     <main
-      ref={page}
       className="mover"
       data-s={view.name === "start" ? 0 : 1}
       data-found={found ? "" : undefined}

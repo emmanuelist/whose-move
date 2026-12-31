@@ -29,3 +29,6 @@ export const longDate = (iso: string) =>
 
 /** Keeps an address, a name or a date on one line. */
 export const whole = (text: string) => text.replaceAll(" ", "\u00a0");
+
+/** Keeps a name like "Alder & Finch" together, in text that may wrap anywhere else. */
+export const tied = (text: string) => text.replaceAll(" & ", "\u00a0&\u00a0");

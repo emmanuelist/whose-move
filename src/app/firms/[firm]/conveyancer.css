@@ -31,13 +31,14 @@
   padding: 1rem var(--gutter) 0;
   background: var(--sky);
 }
-.conveyancer header strong { font-size: 1.4375rem; line-height: 1; color: var(--door-dark); }
+.conveyancer header strong { font-size: 1.4375rem; line-height: 1; color: var(--door-dark); white-space: nowrap; }
+.conveyancer header span { text-align: right; }
 .conveyancer header span, .conveyancer .source, .conveyancer footer { font-size: 1rem; }
 .conveyancer main { flex: 1; display: grid; }
 
 /* the two homes stand on one pavement */
 .scene { background: linear-gradient(var(--sky), var(--ground) 30rem); padding: 1.5rem var(--gutter) 2rem; }
-.scene h1 { font-size: clamp(2.375rem, 1.5rem + 3.2vw, 4rem); line-height: 1.02; letter-spacing: -.012em; max-width: 13ch; text-wrap: balance; }
+.scene h1 { font-size: clamp(2.375rem, 1.5rem + 3.2vw, 4rem); line-height: 1.02; letter-spacing: -.012em; max-width: 15ch; text-wrap: balance; }
 .lede { margin-top: .75rem; max-width: 34ch; text-wrap: pretty; }
 .homes { display: grid; gap: 0 1.5rem; margin-top: 1.5rem; }
 .homes li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--rule); align-items: start; }
@@ -129,9 +130,9 @@
 
 @media (min-width: 64rem) {
   .conveyancer { --gutter: 3rem; }
-  .conveyancer header { padding-top: 1.5rem; }
+  .conveyancer header { padding-block: 1.5rem 1.25rem; }
   .conveyancer main { grid-template-columns: minmax(0, 1.35fr) minmax(24rem, 1fr); }
-  .scene { background: linear-gradient(var(--sky), var(--ground) 40rem); padding-top: 2.5rem; }
+  .scene { background: linear-gradient(var(--sky), var(--ground) 40rem); padding-top: 1.25rem; }
   .homes { grid-template-columns: 1fr 1fr; column-gap: 0; margin-top: 2rem; }
   .record { padding-right: 1.5rem; }
   .homes li { grid-template-columns: 1fr; border: 0; padding: 0; }

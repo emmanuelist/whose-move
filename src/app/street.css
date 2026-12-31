@@ -4,7 +4,7 @@
   --cream:#fff3df;--cream-2:#d8cfdd;--paper:#fbf2e0;--paper-edge:#e4d5b6;--ink:#1c1a2b;--ink-2:#575063;
   --lamp:#ffcb62;--brick:#c2553d;--focus:#8fd3ff;
   --display:var(--font-display),serif;--dw:800;--text:var(--font-text),sans-serif;--fs-note:1rem;--fs-body:1.1875rem;--fs-name:1.25rem;--fs-title:1.4375rem;--slow:.9s cubic-bezier(.3,0,.2,1);
-  background:var(--road);position:relative;isolation:isolate;overflow:clip;container-type:inline-size;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;--g:1rem;--col:calc(100cqi/5);
+  background:var(--road);position:relative;isolation:isolate;overflow:clip;container-type:inline-size;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;--g:1rem;--gap:1rem;--col:calc(100cqi/5);
   font: 400 var(--fs-body)/1.4 var(--text);
   color: var(--cream);
   -webkit-font-smoothing: antialiased;
@@ -15,7 +15,8 @@
   & .sheet :focus-visible { outline-color: #1f4fa8; }
 
 /* one evening: the sky darkens a little at every step of the journey */
-.sky{position:absolute;inset:0;z-index:-1;height:var(--horizon,29rem);background:linear-gradient(var(--dusk-1),var(--dusk-2) 52%,var(--dusk-3) 82%,var(--dusk-4))}
+/* it ends where the pavement starts, 1.3 columns below the top of the street, however tall the text above is */
+.sky{position:absolute;grid-row:1/3;inset:0 0 calc(var(--col)*-1.3 - var(--gap));z-index:-1;background:linear-gradient(var(--dusk-1),var(--dusk-2) 52%,var(--dusk-3) 82%,var(--dusk-4))}
 .night{position:absolute;inset:0;background:linear-gradient(var(--night) 20%,#1b1a45 75%,#5b3b62);opacity:var(--n,0);transition:opacity var(--slow)}
 .clouds{position:absolute;inset:auto 0 0;width:100%;height:60%;fill:#ffb890;fill-opacity:.26;filter:blur(1.5px)}
 .town{position:absolute;inset:auto 0 0;height:calc(var(--col)*1.02);background:#6f4a70;opacity:.8;clip-path:polygon(0 60%,4% 45%,8% 60%,8% 38%,15% 38%,15% 55%,22% 40%,26% 55%,26% 30%,33% 30%,33% 50%,40% 36%,45% 50%,45% 20%,46% 4%,47% 20%,47% 48%,55% 34%,60% 50%,60% 32%,68% 32%,68% 52%,76% 38%,81% 52%,81% 28%,88% 28%,88% 50%,95% 36%,100% 48%,100% 100%,0 100%)}
@@ -36,18 +37,18 @@ h1{font:var(--dw) clamp(2.375rem,1.5rem + 3.2vw,4.25rem)/1.02 var(--display);let
 .fact{font:var(--dw) var(--fs-title)/1.15 var(--display)}
 .draft{background:#fffdf7;border:1px solid #cdbd9b;border-radius:2px;padding:.75rem;font-size:var(--fs-body);line-height:1.4;box-shadow:inset 0 2px 4px #0000001a}
 .acts{display:flex;flex-wrap:wrap;gap:.625rem;padding-top:.125rem}
-.acts button{min-height:3rem;padding:.625rem 1.25rem;border-radius:4px;border:0;font-weight:800;font-size:var(--fs-body);line-height:1.1;transition:translate .12s,box-shadow .12s,background .12s}
+.acts button{transition:translate .12s,box-shadow .12s,background .12s}
 .go{color:#fff8ea;background:linear-gradient(#34304c,#1b1930);box-shadow:inset 0 1px 0 #ffffff3d,inset 0 -2px 0 #0007,0 2px 0 #0b0a17,0 5px 10px -2px #0008}
 .go:hover{background:linear-gradient(#403b5c,#23203c)}.go:active{translate:0 2px;box-shadow:inset 0 2px 4px #000a,0 0 0 #0b0a17}
 .no{color:var(--ink);background:#fffaf0;box-shadow:inset 0 0 0 1.5px #7b7184,0 1px 2px #0003}.no:active{translate:0 1px}
 
 /* the street: five fronts on one baseline and one pavement; the list is the same five homes */
-.street{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;margin-top:1rem;position:relative}
+.street{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;margin-top:var(--gap);position:relative}
 .street li{display:contents}
 .front{grid-row:1;grid-column:var(--i);display:block;width:100%;height:auto;overflow:visible;position:relative}
 .lab{grid-column:1/-1;display:grid;grid-template-columns:2.75rem 1fr;column-gap:.875rem;align-items:start;padding:.75rem var(--g);background:var(--road);line-height:1.25;border-top:1px solid #2b2f52;position:relative}
 .lab .m{grid-row:1/9}.lab>:not(.m){grid-column:2}.pane{display:block;width:2.75rem;height:auto}
-.lab b{font:var(--dw) var(--fs-name)/1.2 var(--display)}.you{font:700 var(--fs-note)/1 var(--text);color:var(--cream-2);margin-left:.5rem}
+.lab b{font:var(--dw) var(--fs-name)/1.2 var(--display);display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.75rem}.you{font:700 var(--fs-note)/1 var(--text);color:var(--cream-2);white-space:nowrap}
 .st{font-weight:500}.said{font-size:var(--fs-note);color:var(--cream-2)}.typed{font-size:var(--fs-note);margin:.25rem 0;padding-left:.625rem;border-left:2px solid #8d84ab}
 .said:empty,.typed:empty{display:none}
 li[data-st=owes] .lab{background:linear-gradient(#5e2620,#47201f);border-top-color:#e08763;box-shadow:0 10px 24px #0008;z-index:1}
@@ -77,12 +78,13 @@ li:nth-child(1){--i:1}li:nth-child(2){--i:2}li:nth-child(3){--i:3}li:nth-child(4
 
 
 @media(min-width:60rem){
-  &{--g:3rem;--col:calc((100cqi - 6rem)/5)}
+  &{--g:3rem;--gap:1.5rem;--col:calc((100cqi - 6rem)/5)}
   header{padding-top:1.5rem}.sample{font-size:var(--fs-note)}
   .hero{grid-template-columns:calc(var(--col)*3) minmax(0,1fr);column-gap:0;align-items:start;padding-top:1.5rem;min-height:17.25rem}
   h1{max-width:16ch}&[data-s="0"] h1,&[data-found] h1{max-width:21ch}.sheet{padding:1.25rem 1.375rem 1.375rem}
-  .street{margin-top:1.5rem;padding:0 var(--g);grid-template-rows:auto minmax(10.75rem,auto)}
+  .street{padding:0 var(--g);grid-template-rows:auto minmax(10.75rem,auto)}
   .street::before{content:"";position:absolute;left:0;right:0;top:calc(var(--col)*1.3);height:calc(var(--col)*.15);background:linear-gradient(#3a3556 80%,#1c1b38 80%)}
+  .acts button,.ask button{padding-inline:1.25rem}.typed{margin-right:.75rem}
   .lab{grid-row:2;grid-column:var(--i);background:none;border:0;padding:.875rem .75rem 1.25rem 0;grid-template-columns:1fr;align-self:stretch;align-content:start}.lab .m{display:none}.lab>:not(.m){grid-column:1}
   li[data-st=owes] .lab{margin:0 .75rem 0 -.875rem;padding-left:.875rem;border-radius:0 0 4px 4px}
   li:nth-child(5) .lab{padding-right:0}li[data-st=owes]:nth-child(n) .lab{padding-right:.5rem}
@@ -100,12 +102,14 @@ li:nth-child(1){--i:1}li:nth-child(2){--i:2}li:nth-child(3){--i:3}li:nth-child(4
 /* the lamp by the home being asked glows and dims until its answer comes */
 li[data-asking] .halo{animation:asking 1.1s ease-in-out infinite alternate}
 
-.acts button,.ask button{min-height:3rem;padding:.625rem 1.25rem;border-radius:4px;border:0;font-weight:800;font-size:var(--fs-body);line-height:1.1}
+.acts button,.ask button{min-height:3rem;padding:.625rem 1rem;border-radius:4px;border:0;font-weight:800;font-size:var(--fs-body);line-height:1.1}
 .ask button{flex:none}
 .sheet .link{justify-self:start;min-height:2.75rem;padding:0;background:none;color:var(--ink-2);font-size:var(--fs-note);font-weight:500;text-align:left;text-decoration:underline;text-underline-offset:3px}
 .sheet .link:hover{color:var(--ink)}
 .sheet a{color:#1f4fa8;text-decoration:underline;text-underline-offset:3px;display:inline-block;min-height:2.75rem;align-content:center;font-size:var(--fs-note)}
 @media(prefers-reduced-motion:reduce){li[data-asking] .halo{animation:none!important}}
-.warn{font-weight:700;color:#8f2a17}
+/* a last link keeps its tall tap area without leaving a gap under it */
+.sheet>.src:last-child:has(a),.sheet .link:last-child{margin-block:-.5rem -.625rem}
+.warn{font-weight:700;color:#8f2a17}.warn:empty{display:none}
 }
 @keyframes asking{from{opacity:.25}to{opacity:1}}
