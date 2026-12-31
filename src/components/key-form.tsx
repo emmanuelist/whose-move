@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { connectOpenRouter, type Provider, providers, saveSetup } from "@/lib/ask";
 
-/** Takes the visitor's own AI key. It is saved in this browser and never sent to our server. */
-export function KeyForm({ onSaved, onBack }: { onSaved: () => void; onBack: () => void }) {
+/** Takes the visitor's own AI key. `quiet` is for when the page's main button is above it. It is saved in this browser and never sent to our server. */
+export function KeyForm({ quiet, onSaved, onBack }: { quiet: boolean; onSaved: () => void; onBack: () => void }) {
   const [list, setList] = useState<Provider[]>([]);
   const [chosen, setChosen] = useState("OpenRouter");
   const [note, setNote] = useState("");
@@ -12,7 +12,6 @@ export function KeyForm({ onSaved, onBack }: { onSaved: () => void; onBack: () =
   const provider = list.find((p) => p.name === chosen);
 
   useEffect(() => {
-    keyField.current?.focus();
     providers().then(setList, () => setNote("The list of AI providers couldn’t load. Refresh the page to try again."));
   }, []);
 
@@ -69,7 +68,7 @@ export function KeyForm({ onSaved, onBack }: { onSaved: () => void; onBack: () =
       </details>
       <p className="warn" role="status">{note}</p>
       <div className="acts">
-        <button type="submit" className="go" data-agent-check="key-save">Save key</button>
+        <button type="submit" className={quiet ? "no" : "go"} data-agent-check="key-save">Save key</button>
         <button type="button" className="no" onClick={onBack}>Back</button>
       </div>
       <button type="button" className="link" onClick={() => connectOpenRouter(setNote)}>

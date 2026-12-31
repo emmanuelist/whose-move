@@ -14,11 +14,11 @@ This is a working demonstration. The homes, conveyancers, clients and dates are 
 
 ## Try it
 
-You need a free key from [OpenRouter](https://openrouter.ai/settings/keys) or [Groq](https://console.groq.com/keys). A full run takes one to two minutes.
-
-1. Open [Whose Move](https://whose-move.vercel.app), ask whose move it is, and add your key.
+1. Open [Whose Move](https://whose-move.vercel.app) and choose **Try it without an AI key**. A short script plays the AI, and the page says so. The five websites, their records and the permission step work exactly as they do with a real model.
 2. Agree to each question. The street fills in as each conveyancer answers.
 3. The last one can't answer without its client's permission. Ask for it, then answer as that client in the window that opens. Try "No" as well.
+
+To run it with a real AI model, choose **Ask** and add a key. [OpenRouter](https://openrouter.ai/settings/keys) and [Groq](https://console.groq.com/keys) have free ones, and a full run takes one to two minutes. The page also offers Google, Otari, OpenAI and Anthropic, which we haven't tested.
 
 | Site | What it can say |
 |---|---|
@@ -61,7 +61,7 @@ git clone https://github.com/cognizant-ai-labs/agentic-web && cd agentic-web
 node conformance/check_site.mjs https://whose-move.vercel.app
 ```
 
-The whole story in a real browser, on the published sites, with the AI played by a short script. The client says yes, says no, then closes the window without answering. Needs Google Chrome:
+The whole story in a real browser, on the published sites, with the AI played by the same short script. The client says yes, says no, then closes the window without answering. Needs Google Chrome:
 
 ```bash
 pnpm install
@@ -110,6 +110,23 @@ node tests/local-sites.mjs
 ```
 
 With both running, `node tests/whole-chain.mjs` goes through the whole chain. The other checks are `pnpm lint`, `pnpm typecheck` and `pnpm test`. GitHub runs all of them on every change.
+
+## Let a script play your AI
+
+[`public/scripted-model.js`](public/scripted-model.js) is one file with no dependencies. Copy it into any site built on the Open Agentic Web runtime, so visitors can try the site without a key and you can test it for free. You write a function that gets each request and returns the next step:
+
+```js
+import { playModel, SCRIPTED_MODEL } from "./scripted-model.js";
+
+playModel(({ messages }) =>
+  messages.at(-1).role === "tool"
+    ? { say: "Done." }
+    : { tool: "website_get_status", input: { id: "42" } });
+```
+
+Then give the runtime's `Engine` these options: `byokKey: "script"`, `routerOverride: SCRIPTED_MODEL`, `modelOverride: "script"`. Requests to that address are answered in the page and never sent. Everything else, including calls to other websites' assistants, runs as usual.
+
+[`src/lib/chain-script.ts`](src/lib/chain-script.ts) is the script for this site. It chooses steps and holds no facts about any home. It shows that the websites work together, not how well a real model does, so tell people when a script is playing the AI.
 
 ## Licence and what we built
 

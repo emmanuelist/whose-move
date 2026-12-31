@@ -1,4 +1,5 @@
 import { CHAIN, conveyancerFor, fromNote, isTheirs, MY_HOME, permissionRequest, questionFor, type ReadRecord, type Records, unreadHomes, type Walk, walk } from "./chain";
+import { chainScript, type Request, type Step } from "./chain-script";
 import { CONVEYANCERS } from "./conveyancers";
 import { handleFreeLimits } from "./free-limits";
 import { filesFor, onceEach } from "./own-files";
@@ -43,7 +44,7 @@ type Keys = {
 type Connect = { OpenRouterConnect: { connect: (label: string, report: (text: string) => void) => Promise<void>; finish: () => Promise<{ status: string } | null> } };
 
 /** The challenge's runtime is served as published, outside the app's own bundle. */
-const load = <T,>(file: string): Promise<T> => import(/* turbopackIgnore: true */ /* webpackIgnore: true */ `/runtime/${file}`);
+const load = <T,>(file: string, folder = "/runtime/"): Promise<T> => import(/* turbopackIgnore: true */ /* webpackIgnore: true */ folder + file);
 
 let ready: Promise<void> | undefined;
 /**
@@ -58,6 +59,14 @@ export const getReady = () =>
     const files = list.then(({ networks }) => Promise.all([...filesFor(networks), ...filesFor([{ hocon: "./reader/note_reader.network.json" }])].map((file) => fetch(file))));
     await Promise.allSettled([load("index.js"), load("runner.js"), load("action-transport.js"), files]);
   })());
+
+type Scripted = { SCRIPTED_MODEL: string; playModel: (script: (request: Request) => Step) => void };
+/** For a visitor without a key: a script plays the AI, and everything else runs as usual. Nothing is saved. */
+async function scriptedSetup(): Promise<Setup> {
+  const { SCRIPTED_MODEL, playModel } = await load<Scripted>("scripted-model.js", "/");
+  playModel(chainScript);
+  return { key: "script", router: SCRIPTED_MODEL, model: "script" };
+}
 
 /** The key stays in this browser. It goes only to the AI provider, never to our server. */
 export const savedSetup = async () => (await load<Keys>("byok.js")).loadTabByokSetup();
@@ -123,9 +132,12 @@ export class Journey {
   private failed: string[] = [];
   private approved = new Set<string>();
   private hooks: Hooks;
+  private setup: () => Promise<Setup>;
 
-  constructor(hooks: Hooks) {
+  /** With `scripted`, a script plays the AI for the whole journey, whatever key is saved. */
+  constructor(hooks: Hooks, scripted: boolean) {
     this.hooks = hooks;
+    this.setup = scripted ? scriptedSetup : savedSetup;
   }
 
   get seen(): Seen {
@@ -280,7 +292,7 @@ export class Journey {
   /** One message to one of this site's assistants, with a clean start so an earlier answer can't colour it. */
   private async run(path: string, message: string, allow: (conveyancer: string, request: string) => Promise<boolean>, slyData?: Private, tries = 2, onWindow?: (url: string, signal?: AbortSignal) => Promise<Window>): Promise<Turn> {
     getReady();
-    const [{ Engine, TraceBus }, { runAgentManual }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<{ runAgentManual: Runner }>("runner.js"), load<Windows>("action-transport.js"), savedSetup()]);
+    const [{ Engine, TraceBus }, { runAgentManual }, { setActionWindowPrompt }, setup] = await Promise.all([load<Runtime>("index.js"), load<{ runAgentManual: Runner }>("runner.js"), load<Windows>("action-transport.js"), this.setup()]);
     // No other site may open a window unless the visitor has just asked for that.
     setActionWindowPrompt(({ url, signal }) => (onWindow ? onWindow(url, signal) : Promise.reject(new Error("No window is needed for this."))));
     for (let left = tries; ; ) {

@@ -16,8 +16,12 @@ Facts come from the conveyancers' own records, not from AI text. One conveyancer
 - [Copperfield & Co](https://whose-move-copperfield-co.vercel.app): a full record for 27 Station Road. [Its published assistant](https://whose-move-copperfield-co.vercel.app/agent-manifest.json)
 - [Dunmore Legal](https://whose-move-dunmore-legal.vercel.app): nothing about what 8 Church Street is waiting for until its client agrees. [Its published assistants](https://whose-move-dunmore-legal.vercel.app/agent-manifest.json)
 
+## Try it without a key
+
+Choose "Try it without an AI key" on [Whose Move](https://whose-move.vercel.app). A short script plays the AI, and the page says so. The websites, their records and the permission step work as they do with a real model. The script player is [one reusable file](https://whose-move.vercel.app/scripted-model.js).
+
 ## Limits
 
 - No real conveyancer publishes this today, and it has not been tested with people who are moving home.
 - The five sites have separate web addresses but share one server and one codebase.
-- Visitors bring their own AI key, which stays in their browser and goes only to the provider they choose.
+- To use a real AI model, visitors bring their own key, which stays in their browser and goes only to the provider they choose.

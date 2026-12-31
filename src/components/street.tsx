@@ -30,6 +30,8 @@ export function Street({ clientPage }: { clientPage: string }) {
   const [view, setView] = useState<View>({ name: "start" });
   const [seen, setSeen] = useState<Seen | null>(null);
   const [waiting, setWaiting] = useState(false);
+  /** A script is playing the AI, because the visitor has no key. The page says so throughout. */
+  const [scripted, setScripted] = useState(false);
   const journey = useRef<Journey | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -41,7 +43,7 @@ export function Street({ clientPage }: { clientPage: string }) {
 
   // Each new moment starts at its headline, for keyboards, screen readers and small screens.
   useEffect(() => {
-    if (moved.current && view.name !== "key") title.current?.focus();
+    if (moved.current) title.current?.focus();
   }, [view]);
 
   // The AI provider's limit for this minute is reached, or has passed.
@@ -61,7 +63,7 @@ export function Street({ clientPage }: { clientPage: string }) {
   }, []);
 
   /** Runs one part of the journey, then shows where it ended. */
-  const go = async (part: (journey: Journey) => Promise<string | null | void>, retry: () => void) => {
+  const go = async (part: (journey: Journey) => Promise<string | null | void>, retry: () => void, byScript = scripted) => {
     const now = (journey.current ??= new Journey({
       onChange: setSeen,
       onAsking: (who, home) => show({ name: "working", who, home }),
@@ -83,7 +85,7 @@ export function Street({ clientPage }: { clientPage: string }) {
           };
           show({ name: "window", who, open, cancel });
         }),
-    }));
+    }, byScript));
     try {
       const text = await part(now);
       const { seen } = now;
@@ -101,25 +103,28 @@ export function Street({ clientPage }: { clientPage: string }) {
     }
   };
 
-  const start = async (question: string) => {
+  const start = async (question: string, byScript = false) => {
     if (!question.trim()) return;
-    if (!(await savedSetup()).key) return show({ name: "key", after: () => start(question) });
+    if (!byScript && !(await savedSetup()).key) return show({ name: "key", after: () => start(question) });
     journey.current = null;
+    setScripted(byScript);
     setSeen(null);
     show({ name: "working" });
     await go(async (now) => (await now.start(question)).text, () => {
       // Carry on from the step that failed, rather than asking everyone again.
       const seen = journey.current?.seen;
-      return seen?.route.path.length ? check([seen.route.home]) : start(question);
-    });
+      return seen?.route.path.length ? check([seen.route.home]) : start(question, byScript);
+    }, byScript);
   };
+  // The script knows one question, so it always asks that one.
+  const tryWithoutKey = () => start(QUESTION, true);
   const askClient = (home: string) => go((now) => now.askClient(home), () => askClient(home));
   const check = (homes: string[]) => go((now) => now.check(homes), () => check(homes));
 
   const { h, sheet } = moment();
 
   function moment(): { h: string; sheet: React.ReactNode } {
-    const again = <Ask key="again" again onAsk={start} onKey={() => show({ name: "key" })} />;
+    const again = <Ask key="again" again onAsk={start} onKey={() => show({ name: "key" })} onTry={tryWithoutKey} />;
     switch (view.name) {
       case "start":
         return {
@@ -128,18 +133,26 @@ export function Street({ clientPage }: { clientPage: string }) {
             <>
               <p className="lead">Whose Move finds what they’re all waiting for. We’ll ask each conveyancer’s own website, and you approve each one.</p>
               {view.note && <p className="src" role="status">{view.note}</p>}
-              <Ask onAsk={start} onKey={() => show({ name: "key" })} />
+              <Ask onAsk={start} onKey={() => show({ name: "key" })} onTry={tryWithoutKey} />
             </>
           ),
         };
       case "key":
         return {
-          h: "First, connect an AI model.",
+          h: view.back ? "Connect an AI model." : "Your assistant needs an AI model.",
           sheet: (
             <>
-              <p className="lead">Your assistant runs in this browser, on a model you choose. A free one works.</p>
+              {/* Someone partway through with their own key keeps what they have found. */}
+              {!view.back && (
+                <div className="nokey">
+                  <p className="lead">No key? A script can play the AI’s part. The five websites, their records and the permission step work exactly the same.</p>
+                  <div className="acts"><button type="button" className="go" onClick={tryWithoutKey}>Try it without a key</button></div>
+                </div>
+              )}
+              <p className="lead">{view.back ? "Your assistant runs" : "Or connect your own. It runs"} in this browser, on a model you choose. A free one works.</p>
               <p className="src">Your key stays in this browser and goes only to that provider. If a free OpenRouter model is busy, another free one answers.</p>
               <KeyForm
+                quiet={!view.back}
                 onSaved={() => (view.after ? view.after() : show({ name: "start", note: "Your key is saved in this browser. You can ask now." }))}
                 onBack={() => show(view.back ?? (seen ? { name: "result" } : { name: "start" }))}
               />
@@ -149,7 +162,7 @@ export function Street({ clientPage }: { clientPage: string }) {
       case "working":
         return {
           h: view.reading ? `Reading ${whole(view.who ?? "")}’s note…` : view.who ? `Asking ${whole(view.who)}…` : "Working out who to ask…",
-          sheet: <p className="lead" role="status">{waiting ? "Your AI provider allows a set number of requests a minute, and you’ve reached it. Your assistant will carry on by itself, usually within a minute." : view.reading ? "They typed a sentence instead of filling in a record. Your assistant is working out what it means." : view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
+          sheet: <p className="lead" role="status">{waiting ? "Your AI provider allows a set number of requests a minute, and you’ve reached it. Your assistant will carry on by itself, usually within a minute." : view.reading && scripted ? "They typed a sentence instead of filling in a record. The script picks out what it means, and we check that against their own words." : view.reading ? "They typed a sentence instead of filling in a record. Your assistant is working out what it means." : view.who ? "Their website’s assistant is reading its own record. This can take a few seconds." : "Your assistant is checking who acts for your home."}</p>,
         };
       case "consent":
         return {
@@ -202,7 +215,7 @@ export function Street({ clientPage }: { clientPage: string }) {
               <p className="lead">{view.text}</p>
               <div className="acts">
                 {/* Only a new key helps with some problems, so then it comes first. */}
-                <button type="button" className={view.needsKey ? "go" : "no"} onClick={() => show({ name: "key", after: view.retry, back: view })}>Change AI key</button>
+                {!scripted && <button type="button" className={view.needsKey ? "go" : "no"} onClick={() => show({ name: "key", after: view.retry, back: view })}>Change AI key</button>}
                 <button type="button" className={view.needsKey ? "no" : "go"} onClick={view.retry}>Try again</button>
               </div>
             </>
@@ -211,6 +224,17 @@ export function Street({ clientPage }: { clientPage: string }) {
       case "result":
         return result(view.draft, again);
     }
+  }
+
+  /** The end of a run without a key says what was scripted, and offers the real thing. */
+  function withRealModel() {
+    if (!scripted) return null;
+    return (
+      <div className="nokey end">
+        <p className="src">A script played the AI in this run. The websites, their records and the permission step work the same with a real one.</p>
+        <button type="button" className="link" onClick={() => show({ name: "key", after: () => start(QUESTION), back: view })}>Run it with a real AI model</button>
+      </div>
+    );
   }
 
   function result(draft: boolean | undefined, again: React.ReactNode): { h: string; sheet: React.ReactNode } {
@@ -307,6 +331,7 @@ export function Street({ clientPage }: { clientPage: string }) {
               <div className="acts">
                 <button type="button" className="no" onClick={() => { startAfresh(); setSeen(null); show({ name: "start", note: "The sample is back to how it began." }); }}>Start the sample again</button>
               </div>
+              {withRealModel()}
             </>
           ),
         };
@@ -333,6 +358,7 @@ export function Street({ clientPage }: { clientPage: string }) {
             <p className="src">{sourceOf(first.home)}.{shared && " Shared with their client’s permission."}</p>
             <div className="acts">{drafted("Draft a reminder")}<button type="button" className="no" onClick={() => check(homes)}>Check again</button></div>
             {shared && client("return the contract as the client")}
+            {withRealModel()}
           </>
         ),
       };
@@ -394,7 +420,7 @@ export function Street({ clientPage }: { clientPage: string }) {
       </div>
       <header>
         <strong className="mark">Whose Move</strong>
-        <span className="sample">Sample homes and conveyancers</span>
+        <span className="sample">{scripted ? "Sample homes, scripted AI" : "Sample homes and conveyancers"}</span>
       </header>
       <section className="hero">
         <h1 ref={title} tabIndex={-1}>{h}</h1>
@@ -405,7 +431,7 @@ export function Street({ clientPage }: { clientPage: string }) {
   );
 }
 
-function Ask({ again, onAsk, onKey }: { again?: boolean; onAsk: (question: string) => void; onKey: () => void }) {
+function Ask({ again, onAsk, onKey, onTry }: { again?: boolean; onAsk: (question: string) => void; onKey: () => void; onTry: () => void }) {
   return (
     <form
       className={again ? "ask again" : "ask"}
@@ -419,7 +445,10 @@ function Ask({ again, onAsk, onKey }: { again?: boolean; onAsk: (question: strin
         <input id="question" name="question" defaultValue={QUESTION} maxLength={300} autoComplete="off" data-agent-check="input" />
         <button type="submit" className={again ? "no" : "go"} data-agent-check="send">Ask</button>
       </div>
-      <button type="button" className="link" onClick={onKey}>AI model settings</button>
+      <div className="links">
+        <button type="button" className="link" onClick={onTry}>Try it without an AI key</button>
+        <button type="button" className="link" onClick={onKey}>AI model settings</button>
+      </div>
     </form>
   );
 }
