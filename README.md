@@ -2,7 +2,7 @@
 
 Everyone in your house chain says they're waiting on someone else. Whose Move finds what they're all waiting for.
 
-**[Try it: whose-move.vercel.app](https://whose-move.vercel.app)**
+**[Try it: whose-move.vercel.app](https://whose-move.vercel.app)** · **[Watch the video (1:53)](https://youtu.be/GPJpQm172xg)**, narrated by an AI voice from elevenlabs.io
 
 ![The answer: “It’s 8 Church Street’s move.” Five homes on a street at dusk. One has its door open and its lights on, and its contract hasn’t been returned since 11 December. The other four are ready once it is in.](public/previews/the-answer.jpg)
 

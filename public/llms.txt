@@ -6,6 +6,8 @@ A working demonstration for home movers in England and Wales. Each conveyancer's
 
 Facts come from the conveyancers' own records, not from AI text. One conveyancer can say nothing about what is outstanding until its client agrees on that conveyancer's own website.
 
+[Video, 1:53](https://youtu.be/GPJpQm172xg): one real session on the published sites, with the waiting cut out. The narration is an AI voice from elevenlabs.io.
+
 ## Sites
 
 - [Whose Move](https://whose-move.vercel.app): the mover's page. [Its published assistants](https://whose-move.vercel.app/agent-manifest.json)
