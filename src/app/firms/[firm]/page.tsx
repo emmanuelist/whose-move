@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: PageProps<"/firms/[firm]">): 
   if (!conveyancer) return {};
   const title = `${conveyancer.name}, a sample conveyancer`;
   const description = `Ask what ${conveyancer.homes.join(" or ")} is waiting for in its house chain.`;
-  return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary_large_image", title } };
+  const images = [{ url: `/previews/${conveyancer.slug}.jpg`, width: 1200, height: 630, alt: `${conveyancer.homes.join(" and ")}, drawn from the street.` }];
+  return { title, description, openGraph: { title, description, type: "website", images }, twitter: { card: "summary_large_image", title, images } };
 }
 
 const AGREED: Record<Conveyancer["shares"], string> = {
